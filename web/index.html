@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <!--
+    Ilova https://cpuapp.djolis.com ildizida turadi, shuning uchun base href
+    "/" bo'ladi (`flutter build web` standart qiymati).
+  -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <!--
+    Flutter bu tegni ishga tushganda o'zinikiga almashtiradi; `viewport-fit=cover`
+    ni `lib/core/web_safe_area_web.dart` qaytarib qo'yadi.
+  -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Djolis — buyurtma berish">
+  <meta name="theme-color" content="#782E4C">
+
+  <!-- iOS: "Uy ekraniga qo'shish" dan keyin alohida ilova bo'lib ochiladi -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Djolis">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>Djolis</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    html, body { margin: 0; height: 100%; background: #782E4C; }
+  </style>
+</head>
+<body>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
