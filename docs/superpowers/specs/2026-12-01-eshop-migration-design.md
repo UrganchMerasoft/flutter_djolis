@@ -254,6 +254,9 @@ Tokensiz faqat `/eshop/auth/company` tekshiriladi; haqiqiy tekshiruv test akkaun
 | Legacy → ERP mahsulot/mijoz ma'lumotlari | backend | Katalog |
 | men'da keyin qo'shilgan ekranlar (konsignatsiya, naqd QR, karta kitobi) | egasi | 6-bosqich |
 | Cutover sanasi, legacy `min_version` kim qo'yadi | egasi + backend | Reliz |
+| iOS push: UIScene (`FlutterSceneDelegate` + `pluginRegistrant`) bilan `firebase_messaging 16.0.4` APNs'ga deyarli aniq ro'yxatdan o'tmaydi (plagin didFinishLaunching observer'i plagin ro'yxatdan o'tganda qo'shiladi, UIScene'da bu launch'dan keyin) → APNs token yo'q, `Utils.getToken()` bo'sh qaytadi. Reliz oldidan jismoniy iPhone'da tekshirilsin (login'dan keyin `getAPNSToken` null emas, test push keladi). Yechimlar: native AppDelegate'da `registerForRemoteNotifications` + tokenni `Messaging.apnsToken` ga uzatish, yoki Flutter >=3.38 + firebase_messaging >=16.1 | mobil jamoa | Reliz |
+
+Push'ning Dart tomoni (`initNotifications`, background handler): `2026-12-01-no-legacy-elements.md` dagi R20.
 
 ---
 

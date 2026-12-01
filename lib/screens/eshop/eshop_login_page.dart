@@ -119,6 +119,10 @@ class _EshopLoginPageState extends State<EshopLoginPage> {
     return null;
   }
 
+  /// Kompaniya chaqiruvi `403 ESHOP_DISABLED` bilan yiqildi: do'kon yopiq,
+  /// "kompaniya yuklanmadi" emas.
+  bool get _companyShopDisabled => _companyError?.isEshopDisabled ?? false;
+
   @override
   void initState() {
     super.initState();
@@ -315,8 +319,8 @@ class _EshopLoginPageState extends State<EshopLoginPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 260),
+          Align(
+            alignment: Alignment.centerRight,
             child: InkWell(
               key: const ValueKey('eshop-login-lang'),
               onTap: () => _selectLang(settings),
@@ -351,8 +355,9 @@ class _EshopLoginPageState extends State<EshopLoginPage> {
 
   /// Kompaniya nomi (yoki jimgina qayta urinish).
   Widget _companyLine() {
-    if (_updateRequired || _unknownTenant != null)
+    if (_updateRequired || _unknownTenant != null || _companyShopDisabled) {
       return const SizedBox.shrink();
+    }
 
     if (_companyLoading) {
       return const Padding(
@@ -431,7 +436,7 @@ class _EshopLoginPageState extends State<EshopLoginPage> {
     }
 
     final company = _company;
-    if (company != null && company.isShopOff) {
+    if (_companyShopDisabled || (company != null && company.isShopOff)) {
       return _Notice(
         icon: Icons.storefront_outlined,
         title: tr(context, 'login_shop_closed'),

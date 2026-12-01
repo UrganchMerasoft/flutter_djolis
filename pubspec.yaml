@@ -16,6 +16,10 @@ dependencies:
   cupertino_icons: ^1.0.6
   shared_preferences: ^2.2.3
 
+  # Ishlaydigan versiyalar kuzatiladigan pubspec.lock bilan qotirilgan
+  # (firebase_auth 6.1.2 va h.k.). `flutter pub upgrade` firebase_auth >=6.7
+  # ni tortadi, u Flutter 3.35.7 dan yangisini talab qiladi va iOS build'ni
+  # buzadi (sibling docs/BUILD_NOTES.md). Cheklovlarni lock'siz o'zgartirmang.
   firebase_core: ^4.2.1
   firebase_storage: ^13.0.4
   firebase_remote_config: ^6.1.1

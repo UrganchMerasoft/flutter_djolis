@@ -186,6 +186,17 @@ void main() {
     expect(find.text('Do\'kon yopiq'), findsOneWidget);
   });
 
+  testWidgets('kompaniya 403 ESHOP_DISABLED: do\'kon yopiq xabari, '
+      'umumiy xato qatori yo\'q', (tester) async {
+    await show(tester, (req) async => http.Response(_disabled, 403));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Do\'kon yopiq'), findsOneWidget);
+    expect(find.text('Kompaniya ma\'lumoti yuklanmadi'), findsNothing);
+    expect(companyRetry, findsNothing);
+    expect(phoneField, findsNothing);
+  });
+
   testWidgets('faqat SMS: o\'lik forma o\'rniga ochiq gap', (tester) async {
     await show(tester, (req) async => http.Response(_companySms, 200));
     await tester.pumpAndSettle();

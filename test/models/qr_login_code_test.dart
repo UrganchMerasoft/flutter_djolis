@@ -1,3 +1,4 @@
+import 'package:flutter_djolis/core/api_config.dart';
 import 'package:flutter_djolis/models/qr_login_code.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -45,6 +46,15 @@ void main() {
 
     test('boshqa kompaniya — so\'rov qilinmaydi', () {
       final (code, problem) = parse('INWENSLOGIN:mois:$_token');
+
+      expect(code, isNull);
+      expect(problem, QrLoginProblem.otherTenant);
+    });
+
+    test('birodar brend kodi (men) — ApiConfig.tenantUz kutilganda rad etiladi',
+        () {
+      final (code, problem) = QrLoginCode.parse('INWENSLOGIN:men:$_token',
+          expectedTenant: ApiConfig.tenantUz);
 
       expect(code, isNull);
       expect(problem, QrLoginProblem.otherTenant);

@@ -187,6 +187,7 @@
 | R17 | `profile_page.dart:317-318` | "Savdo vakili" kartasida telefon (`basePhone`) | Faqat ombor nomi | N11 |
 | R18 | `home.dart:196-197`, `:158-163` | Yangilash ekranida "Sizning versiyangiz / Talab qilinadigan versiya" va "sync" tugmasi | Yo'q (#1 da server matni) | `426` javobida versiya raqamlari bormi — tekshirilmadi |
 | R19 | `home.dart:1957`, `detail_page.dart:147` | Vitrina ro'yxati, summasi, "Yuborish", vitrinani o'chirish | Yo'q (#46, #55) | Legacy'da yashirin edi |
+| R20 | `legacy-v1.0.40:lib/screens/account/login_page.dart:60-61` | Push sozlash Dart tomonida: `FirebaseApi().initNotifications()` va `FirebaseMessaging.onBackgroundMessage(handleBackgroundMessage)` | Yo'q: `lib/` da hech narsa chaqirmaydi (`lib/services/firebase_api.dart` ishlatilmaydi) | Yangi iOS / Android 13+ da ruxsat so'ralmaydi, foreground'da ko'rinmaydi, bosilganda o'tmaydi, background handler yo'q |
 
 ---
 
