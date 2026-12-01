@@ -331,4 +331,16 @@ ko'rinishiga moslash (`eshop_theme.dart` djolis rangi `RGB(120,46,76)`, glassmor
 
 ## Tekshiruv yozuvi
 
-(Task 5 natijalari shu yerga.)
+2026-12-01, `c284ac6`, iPhone 17 simulator (Xcode 27.2), `fvm flutter build ios --simulator --debug`.
+
+| # | Tekshiruv | Natija |
+|---|---|---|
+| 1 | iOS ishga tushishi | ✅ Ochildi, UIScene yiqilishi yo'q. Djolis logosi va foni, pastda `Version: 1.0.41+41` |
+| 2 | `/auth/company` (`djolis` → `403 ESHOP_DISABLED`) | ⚠️ Login ekrani ochiladi, ustida "Couldn't load the company info · Retry". Spec §4 (men §4.1) dagi to'liq ekranli "Do'kon yopiq" **emas** — men'ning xatti-harakati, keyingi bosqichda ko'riladi |
+| 3 | `+998…` bilan kirish | ✅ So'rov `djolis` tenantiga ketdi, server matni "Eshop o'chirilgan" toast bo'lib chiqdi; crash yoki cheksiz spinner yo'q |
+| 4 | `+971…` | ✅ Widget test bilan: `test/screens/eshop_login_page_test.dart:200` — so'rov ketmaydi, "Telefon raqami noto'g'ri"; `test/core/api_config_test.dart:24`. Qo'lda — simulator matn kiritishi belgilarni tashlab yubordi, natija ishonchsiz |
+| 5 | Android | ✅ `fvm flutter build apk --debug` o'tadi (Task 4). Emulator bu mashinada sozlanmagan — ishga tushirilmadi |
+| 6 | Legacy build ustidan yangilanish | ✅ `prefs_migration_test` bilan (Task 3). Qo'lda takrorlanmadi: `legacy-v1.0.40` da UIScene yo'q, Xcode 27 SDK bilan qurilsa ishga tushishda yiqiladi (men `docs/BUILD_NOTES.md`) |
+| 7 | Til | ⚠️ Toza o'rnatishda matnlar inglizcha, til belgisi esa "UZ". Legacy djolis birinchi ochilishdagi tili bilan solishtirish — 1-bosqich (login) rejasida |
+
+Qolgan qo'lda tekshiruv (Android emulator, haqiqiy login → katalog → savat → buyurtma → to'lov) — `djolis` eshop yoqilib, test akkaunt kelgandan keyin (`BACKEND_QUESTIONS.md` Q1, Q3).
