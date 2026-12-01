@@ -29,3 +29,9 @@ doc/api/
 
 # FVM Version Cache
 .fvm/
+# Exceptions to above rules.
+# Ilova (kutubxona emas) bo'lgani uchun ikkala lock fayl ham kuzatiladi:
+# ularsiz har bir toza klon bog'liqliklarni eng yangisiga ko'taradi va
+# qurilish yiqiladi.
+!pubspec.lock
+!**/ios/Podfile.lock
