@@ -309,6 +309,16 @@
   "payment_and_order_success": "Your payment went through and your order has been accepted",
   "order_not_sent": "Order not sent",
   "payment_ok_order_failed": "Your payment went through, but the order was not sent to the server. You do not need to pay again — just send the order once more.",
-  "try_again": "Try again"
-
+  "try_again": "Try again",
+  "pay_err_bank_declined": "The bank declined the payment",
+  "pay_err_bank_unavailable": "No connection to the bank. Please try again later",
+  "pay_err_client_not_found": "Client not found. Please sign in again",
+  "pay_err_paid_not_saved": "The payment went through but was not saved. Do not pay again — please contact support.",
+  "pay_err_server_error": "Server error. Please try again later",
+  "pay_err_code_205": "Insufficient funds on the card",
+  "payment_error_title": "Payment failed",
+  "payment_support_title": "Please contact support",
+  "transfer_id_label": "Payment id",
+  "start_over": "Start over",
+  "sms_code_wrong_hint": "The SMS code is wrong or expired. Re-enter the code or start over."
 }

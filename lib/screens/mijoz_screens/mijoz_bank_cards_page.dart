@@ -12,6 +12,7 @@ import '../../../core/mysettings.dart';
 import '../../../models/bank_cards_model.dart';
 import '../../../models/dic_clients.dart';
 import '../../../services/utils.dart';
+import '../../core/safe_log.dart';
 
 class MijozBankCardsPage extends StatefulWidget {
   const MijozBankCardsPage({super.key});
@@ -114,8 +115,7 @@ class _MijozBankCardsPageState extends State<MijozBankCardsPage> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text("${cards[index].expiry.substring(0, 2)}/${cards[index].expiry.substring(2)}", style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Colors.white, fontSize: 18)),
-                                    const SizedBox(height: 10),
-                                    cards[index].cvv.isEmpty ? Text("", style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Colors.white, fontSize: 18)) : Text("CVV: ${cards[index].cvv}", style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Colors.white, fontSize: 18)),
+                                    // CVV ekranda ko'rsatilmaydi va ilovada saqlanmaydi.
                                   ],
                                 ),
                               ),
@@ -359,7 +359,8 @@ class _MijozBankCardsPageState extends State<MijozBankCardsPage> {
         }),
       );
 
-      print(res.body);
+      // Javob tanasida barcha kartalarning to'liq raqami bo'ladi — loglanmaydi.
+      SafeLog.debug("mijoz-cards-get", "status ${res.statusCode}");
     } catch (e) {
       _isLoading = false;
       if (kDebugMode) {
@@ -378,8 +379,9 @@ class _MijozBankCardsPageState extends State<MijozBankCardsPage> {
       data = jsonDecode(res.body);
     } catch (e) {
       _isLoading = false;
-      // $e ichida javob tanasi, ya'ni karta raqami bo'ladi — uni ekranga chiqarib bo'lmaydi.
-      if (kDebugMode) debugPrint("mijoz-cards JSON xatosi: $e");
+      // $e ichida javob tanasi, ya'ni karta raqami bo'ladi — u logga ham,
+      // ekranga ham chiqmasligi kerak.
+      SafeLog.error("mijoz-cards", e);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).translate("error"))));
       }
@@ -460,14 +462,15 @@ class _MijozBankCardsPageState extends State<MijozBankCardsPage> {
         "expiry": cleanedExpiry
       }),
     );
-print(res.body);
+SafeLog.debug("mijoz-cards-add", "status ${res.statusCode}");
     Map? data;
     try {
       data = jsonDecode(res.body);
     } catch (e) {
       _isLoading = false;
-      // $e ichida javob tanasi, ya'ni karta raqami bo'ladi — uni ekranga chiqarib bo'lmaydi.
-      if (kDebugMode) debugPrint("mijoz-cards JSON xatosi: $e");
+      // $e ichida javob tanasi, ya'ni karta raqami bo'ladi — u logga ham,
+      // ekranga ham chiqmasligi kerak.
+      SafeLog.error("mijoz-cards", e);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).translate("error"))));
       }

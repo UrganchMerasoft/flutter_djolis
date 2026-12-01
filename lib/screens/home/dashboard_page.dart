@@ -31,6 +31,7 @@ import '../../models/dic_prod.dart';
 import '../../models/juma_model.dart';
 import '../../models/news.dart';
 import '../../models/notif.dart';
+import '../../core/safe_log.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -1406,8 +1407,9 @@ class _DashboardPageState extends State<DashboardPage> {
       data = jsonDecode(res.body);
     } catch (e) {
       _isLoading = false;
+      SafeLog.error("json", e);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error JSON.$e")));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).translate("error"))));
       }
       return;
     }
@@ -1420,7 +1422,6 @@ class _DashboardPageState extends State<DashboardPage> {
       return;
     }
 
-    debugPrint("DATA: $data");
     if (data["ok"] == 1) {
       DataService.malumot = (data['d']["malumot"] as List?)?.map((item) => MalumotModel.fromMapObject(item)).toList() ?? [];
       DataService.cashBack = Utils.checkDouble(data['d']["settings"]["cashback"]);
@@ -1461,7 +1462,6 @@ class _DashboardPageState extends State<DashboardPage> {
           "Authorization": "Bearer ${settings.token}",
         },
       );
-      debugPrint("$res");
     } catch (e) {
       _isLoading = false;
       if (kDebugMode) {
@@ -1480,8 +1480,9 @@ class _DashboardPageState extends State<DashboardPage> {
       data = jsonDecode(res.body);
     } catch (e) {
       _isLoading = false;
+      SafeLog.error("json", e);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error JSON.$e")));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).translate("error"))));
       }
       return;
     }
@@ -1559,8 +1560,9 @@ class _DashboardPageState extends State<DashboardPage> {
     try {
       data = jsonDecode(res.body);
     } catch (e) {
+      SafeLog.error("json", e);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error JSON.$e")));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).translate("error"))));
       }
       return;
     }
@@ -1620,8 +1622,9 @@ class _DashboardPageState extends State<DashboardPage> {
     try {
       data = jsonDecode(res.body);
     } catch (e) {
+      SafeLog.error("json", e);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error JSON.$e")));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).translate("error"))));
       }
       return;
     }
@@ -1681,8 +1684,9 @@ class _DashboardPageState extends State<DashboardPage> {
     try {
       data = jsonDecode(res.body);
     } catch (e) {
+      SafeLog.error("json", e);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error parsing JSON: $e")));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).translate("error"))));
       }
       return;
     }
@@ -1739,8 +1743,9 @@ class _DashboardPageState extends State<DashboardPage> {
     try {
       data = jsonDecode(res.body);
     } catch (e) {
+      SafeLog.error("json", e);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error parsing JSON: $e")));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).translate("error"))));
       }
       return;
     }
@@ -1783,7 +1788,7 @@ class _DashboardPageState extends State<DashboardPage> {
             "notes": notesController.text
           })
       );
-      print("Res\n\n\n${res.body}\n\n\n");
+      SafeLog.debug("dash-get", "status ${res.statusCode}");
     } catch (e) {
       if (kDebugMode) {
         debugPrint("\n\n\nnewCashPay Error 1 data null or data['ok'] != 1 !\n\n\n");
@@ -1800,8 +1805,9 @@ class _DashboardPageState extends State<DashboardPage> {
     try {
       data = jsonDecode(res.body);
     } catch (e) {
+      SafeLog.error("json", e);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error JSON.$e")));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).translate("error"))));
       }
       return;
     }

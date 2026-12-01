@@ -11,7 +11,10 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../app_localizations.dart';
+import '../../core/bank_result.dart';
 import '../../core/mysettings.dart';
+import '../../core/payment_message.dart';
+import '../../core/safe_log.dart';
 import '../../models/bank_cards_model.dart';
 import '../../services/utils.dart';
 
@@ -215,13 +218,18 @@ class _PayByBankCardState extends State<PayByBankCard> {
                     }
           
                     if (!_isSmsSent) {
+                      setState(() => isLoading = true);
 
+                      final ok = await checkCardAndRequestCode(settings);
+                      if (!mounted) return;
+
+                      // 1-qadam xato bo'lsa SMS oynasiga o'tmaymiz — foydalanuvchi
+                      // shu yerda summani o'zgartirib qayta urinishi mumkin.
                       setState(() {
-                        _isSmsSent = true;
-                        isCardSelected = false;
+                        isLoading = false;
+                        _isSmsSent = ok;
+                        isCardSelected = !ok;
                       });
-
-                      await checkCardAndRequestCode(settings);
                     } else {
 
                       if (smsCodeController.text.isEmpty) {
@@ -230,14 +238,18 @@ class _PayByBankCardState extends State<PayByBankCard> {
                       }
 
                       if (smsCodeController.text.trim().length != 6) {
-                        showRedSnackBar("SMS kod 6 xonali bo'lishi kerak");
+                        showRedSnackBar(AppLocalizations.of(context).translate("enter_6_digit_code"));
                         return;
                       }
-                      await verifySmsCodeAndPay(settings);
 
+                      final ok = await verifySmsCodeAndPay(settings);
+                      if (!mounted || !ok) return;
+
+                      // Faqat to'lov tasdiqlangandagina forma tozalanadi.
                       setState(() {
                         _isSmsSent = false;
                         isCardSelected = true;
+                        transferId = "";
                         summController.clear();
                         smsCodeController.clear();
                         _selectedCardIndex = null;
@@ -247,7 +259,23 @@ class _PayByBankCardState extends State<PayByBankCard> {
                     }
                   }, child:Text(_isSmsSent ? AppLocalizations.of(context).translate("gl_confirm") : isLoading ? AppLocalizations.of(context).translate("wait") : AppLocalizations.of(context).translate("dash_do_pay")),
               ),
-          
+
+              // SMS kod noto'g'ri bo'lsa — 1-qadamdan qayta boshlash imkoni.
+              if (_isSmsSent)
+                TextButton(
+                  onPressed: isLoading
+                      ? null
+                      : () {
+                          setState(() {
+                            _isSmsSent = false;
+                            isCardSelected = true;
+                            transferId = "";
+                            smsCodeController.clear();
+                          });
+                        },
+                  child: Text(AppLocalizations.of(context).translate("start_over")),
+                ),
+
             ],
           ),
         ),
@@ -333,8 +361,9 @@ class _PayByBankCardState extends State<PayByBankCard> {
       data = jsonDecode(res.body);
     } catch (e) {
       _isLoading = false;
-      // $e ichida javob tanasi, ya'ni karta raqami bo'ladi — uni ekranga chiqarib bo'lmaydi.
-      if (kDebugMode) debugPrint("cards-get JSON xatosi: $e");
+      // $e ichida javob tanasi, ya'ni karta raqami bo'ladi — u logga ham,
+      // ekranga ham chiqmasligi kerak.
+      SafeLog.error("cards-get", e);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).translate("error"))));
       }
@@ -368,7 +397,10 @@ class _PayByBankCardState extends State<PayByBankCard> {
     return '$yy$mm';
   }
 
-  Future<void> checkCardAndRequestCode(MySettings settings) async {
+  /// 1-qadam. `true` qaytsa SMS kod so'ralgan.
+  /// Xato bo'lsa `false` — foydalanuvchi qayta "To'lash" bosishi mumkin
+  /// (serverda har urinishda yangi order id yaratiladi, retry xavfsiz).
+  Future<bool> checkCardAndRequestCode(MySettings settings) async {
     String fcmToken = await Utils.getToken();
     String device_name = (await Utils.getDeviceName()) ?? "";
     String summ = summController.text.replaceAll(" ", "").replaceAll(" ", "").replaceAll(",", "");
@@ -397,25 +429,38 @@ class _PayByBankCardState extends State<PayByBankCard> {
         body: jsonEncode(body),
       );
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data['ok'] == 1 && data['d']['success'] == 1) {
-          transferId = data['d']['transfer_id'];
-          showSuccessSnackBar(AppLocalizations.of(context).translate("sms_code_request"));
-        } else {
-          if (kDebugMode) debugPrint("new-ipak rad etdi: ${response.body}");
-          showRedSnackBar(AppLocalizations.of(context).translate("unknown_error"));
-        }
-      } else {
-        if (kDebugMode) debugPrint("new-ipak server xatosi ${response.statusCode}: ${response.body}");
-        showRedSnackBar(AppLocalizations.of(context).translate("send_sms_failed"));
+      if (!mounted) return false;
+
+      // HTTP 500 tanasi ham o'qiladi — bankning xato matni aynan shu yerda keladi.
+      final result = BankResult.fromHttp(response.statusCode, response.body);
+      SafeLog.debug("new-ipak", result);
+
+      if (result.success) {
+        transferId = result.transferId ?? "";
+        showSuccessSnackBar(AppLocalizations.of(context).translate("sms_code_request"));
+        return true;
       }
+
+      if (result.isPaidNotSaved) {
+        showPaidNotSavedDialog(context, result, transferId: transferId);
+        return false;
+      }
+
+      showPaymentErrorDialog(context, result);
+      return false;
     } catch (e) {
-      if (kDebugMode) debugPrint("new-ipak ulanish xatosi: $e");
+      SafeLog.error("new-ipak", e);
+      if (mounted) {
+        showRedSnackBar(AppLocalizations.of(context).translate("connection_error"));
+      }
+      return false;
     }
   }
 
-    Future<void> verifySmsCodeAndPay(MySettings settings) async {
+  /// 2-qadam. `true` qaytsa to'lov tasdiqlangan va formani tozalash mumkin.
+  /// `false` bo'lsa forma o'z holida qoladi — odatda SMS kod noto'g'ri,
+  /// foydalanuvchi kodni qayta kiritadi yoki boshidan boshlaydi.
+  Future<bool> verifySmsCodeAndPay(MySettings settings) async {
     setState(() {
       isLoading = true;
     });
@@ -450,46 +495,44 @@ class _PayByBankCardState extends State<PayByBankCard> {
         body: jsonEncode(body),
       );
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data['ok'] == 1 && data['d']['success'] == 1) {
-          String newTransferId = data['d']['transfer_id'];
-          AwesomeDialog(
-            context: context,
-            dialogType: DialogType.success,
-            animType: AnimType.rightSlide,
-            title: AppLocalizations.of(context).translate("payment_confirmed"),
-            descTextStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 16),
-            btnOkOnPress: () {},
-          ).show();
+      if (!mounted) return false;
 
-        } else {
-          if (kDebugMode) debugPrint("new-ipak-sms rad etdi: ${response.body}");
-          _showErrorDialog(AppLocalizations.of(context).translate("payment_failed"));
-        }
-      } else {
-        if (kDebugMode) debugPrint("new-ipak-sms server xatosi ${response.statusCode}: ${response.body}");
-        _showErrorDialog("Server error: ${response.statusCode}");
+      final result = BankResult.fromHttp(response.statusCode, response.body);
+      SafeLog.debug("new-ipak-sms", result);
+
+      if (result.success) {
+        AwesomeDialog(
+          context: context,
+          dialogType: DialogType.success,
+          animType: AnimType.rightSlide,
+          title: AppLocalizations.of(context).translate("payment_confirmed"),
+          descTextStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 16),
+          btnOkOnPress: () {},
+        ).show();
+        return true;
       }
-    } catch (e) {
-      if (kDebugMode) debugPrint("new-ipak-sms ulanish xatosi: $e");
-      _showErrorDialog(AppLocalizations.of(context).translate("connection_error"));
-    } finally {
-      setState(() {
-        isLoading = false;
-      });
-    }
-  }
 
-  void _showErrorDialog(String message) {
-    AwesomeDialog(
-      context: context,
-      dialogType: DialogType.error,
-      animType: AnimType.rightSlide,
-      title: AppLocalizations.of(context).translate("unknown_error"),
-      desc: message,
-      btnOkOnPress: () {},
-    ).show();
+      // Pul yechilgan, lekin saqlanmagan — qayta to'lash taklif qilinmaydi.
+      if (result.isPaidNotSaved) {
+        showPaidNotSavedDialog(context, result, transferId: transferId);
+        return false;
+      }
+
+      showPaymentErrorDialog(context, result);
+      return false;
+    } catch (e) {
+      SafeLog.error("new-ipak-sms", e);
+      if (mounted) {
+        showRedSnackBar(AppLocalizations.of(context).translate("connection_error"));
+      }
+      return false;
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
+    }
   }
 
 }

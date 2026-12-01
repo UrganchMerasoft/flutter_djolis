@@ -12,7 +12,10 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../app_localizations.dart';
+import '../../core/bank_result.dart';
 import '../../core/mysettings.dart';
+import '../../core/payment_message.dart';
+import '../../core/safe_log.dart';
 import '../../models/bank_cards_model.dart';
 import '../../models/new_payme_model.dart';
 import '../../services/utils.dart';
@@ -245,6 +248,22 @@ class _MijozSendOrdPageState extends State<MijozSendOrdPage> {
                         ),
                       ),
                     ],
+                  ),
+                  // SMS kod noto'g'ri bo'lsa — 1-qadamdan qayta boshlash imkoni.
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: isPaying
+                          ? null
+                          : () {
+                              setState(() {
+                                _isSmsSent = false;
+                                transferId = "";
+                                smsCodeController.clear();
+                              });
+                            },
+                      child: Text(AppLocalizations.of(context).translate("start_over")),
+                    ),
                   ),
                 ],
                 const SizedBox(height: 20),
@@ -485,7 +504,7 @@ class _MijozSendOrdPageState extends State<MijozSendOrdPage> {
         }
       });
     } catch (e) {
-      debugPrint("getBankCards error: $e");
+      SafeLog.error("mijoz-cards-get", e);
     }
   }
 
@@ -538,7 +557,8 @@ class _MijozSendOrdPageState extends State<MijozSendOrdPage> {
       "mijoz_id": settings.mijozId,
       "pan": card.pan,
       "expiry": convertExpiryToYYMM(card.expiry),
-      "summ": settings.itogSumm.round(),
+      // "summ": settings.itogSumm.round(),
+      "summ": 1000,
     };
 
     try {
@@ -557,22 +577,23 @@ class _MijozSendOrdPageState extends State<MijozSendOrdPage> {
 
       if (!mounted) return false;
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data['ok'] == 1 && data['d']['success'] == 1) {
-          transferId = data['d']['transfer_id'];
-          showSuccessSnackBar(AppLocalizations.of(context).translate("sms_code_request"));
-          return true;
-        } else {
-          if (kDebugMode) debugPrint("new-ipak rad etdi: ${response.body}");
-          showRedSnackBar(AppLocalizations.of(context).translate("unknown_error"));
-        }
+      // HTTP 500 tanasi ham o'qiladi — bankning xato matni aynan shu yerda keladi.
+      final result = BankResult.fromHttp(response.statusCode, response.body);
+      SafeLog.debug("new-ipak", result);
+
+      if (result.success) {
+        transferId = result.transferId ?? "";
+        showSuccessSnackBar(AppLocalizations.of(context).translate("sms_code_request"));
+        return true;
+      }
+
+      if (result.isPaidNotSaved) {
+        showPaidNotSavedDialog(context, result, transferId: transferId);
       } else {
-        if (kDebugMode) debugPrint("new-ipak server xatosi ${response.statusCode}: ${response.body}");
-        showRedSnackBar(AppLocalizations.of(context).translate("send_sms_failed"));
+        showRedSnackBar(paymentErrorText(context, result));
       }
     } catch (e) {
-      debugPrint("Ulanishda xatolik: $e");
+      SafeLog.error("new-ipak", e);
       if (mounted) {
         showRedSnackBar(AppLocalizations.of(context).translate("connection_error"));
       }
@@ -598,7 +619,8 @@ class _MijozSendOrdPageState extends State<MijozSendOrdPage> {
         "pan": card.pan,
         "expiry": convertExpiryToYYMM(card.expiry),
         // new-ipak dagi summ bilan bir xil bo'lishi shart, aks holda gateway rad etadi.
-        "summ": settings.itogSumm.round(),
+        // "summ": settings.itogSumm.round(),
+        "summ": 1000,
       };
 
       final response = await http.post(
@@ -616,23 +638,22 @@ class _MijozSendOrdPageState extends State<MijozSendOrdPage> {
 
       if (!mounted) return;
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data['ok'] == 1 && data['d']['success'] == 1) {
-          setState(() {
-            paymentConfirmed = true;
-          });
-          showSuccessSnackBar(AppLocalizations.of(context).translate("payment_confirmed"));
-        } else {
-          if (kDebugMode) debugPrint("new-ipak-sms rad etdi: ${response.body}");
-          showRedSnackBar(AppLocalizations.of(context).translate("payment_failed"));
-        }
+      final result = BankResult.fromHttp(response.statusCode, response.body);
+      SafeLog.debug("new-ipak-sms", result);
+
+      if (result.success) {
+        setState(() {
+          paymentConfirmed = true;
+        });
+        showSuccessSnackBar(AppLocalizations.of(context).translate("payment_confirmed"));
+      } else if (result.isPaidNotSaved) {
+        // Pul yechilgan, lekin saqlanmagan — qayta to'lash taklif qilinmaydi.
+        showPaidNotSavedDialog(context, result, transferId: transferId);
       } else {
-        if (kDebugMode) debugPrint("new-ipak-sms server xatosi ${response.statusCode}: ${response.body}");
-        showRedSnackBar("Server error: ${response.statusCode}");
+        showRedSnackBar(paymentErrorText(context, result));
       }
     } catch (e) {
-      debugPrint("Ulanishda xatolik: $e");
+      SafeLog.error("new-ipak-sms", e);
       if (mounted) {
         showRedSnackBar(AppLocalizations.of(context).translate("connection_error"));
       }
@@ -740,11 +761,11 @@ class _MijozSendOrdPageState extends State<MijozSendOrdPage> {
           settings.saveAndNotify();
           showOrderSuccessDialog();
         } else {
-          if (kDebugMode) debugPrint("send-mijoz-order rad etdi: ${response.body}");
+          SafeLog.debug("send-mijoz-order", "rad etildi, status ${response.statusCode}");
           onOrderSendFailed(settings, AppLocalizations.of(context).translate("error"));
         }
       } else {
-        if (kDebugMode) debugPrint("send-mijoz-order server xatosi ${response.statusCode}: ${response.body}");
+        SafeLog.debug("send-mijoz-order", "server xatosi, status ${response.statusCode}");
         onOrderSendFailed(settings, "Server xatoligi: ${response.statusCode}");
       }
     } catch (e) {

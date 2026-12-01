@@ -17,6 +17,7 @@ import '../../app_localizations.dart';
 import '../../core/mysettings.dart';
 import '../../models/new_payme_model.dart';
 import '../../services/utils.dart';
+import '../../core/safe_log.dart';
 
 class DubaiMijozSendOrdPage extends StatefulWidget {
   const DubaiMijozSendOrdPage({super.key});
@@ -396,7 +397,7 @@ class _DubaiMijozSendOrdPageState extends State<DubaiMijozSendOrdPage> with Widg
         }),
       );
 
-      print("RESPONSE: ${response.body}");
+      SafeLog.debug("send-mijoz-order", "status ${response.statusCode}");
 
       if (!context.mounted) return;
 
@@ -723,7 +724,6 @@ class _DubaiMijozSendOrdPageState extends State<DubaiMijozSendOrdPage> with Widg
           "summ": Utils.checkDouble(networkController.text),
         }),
       );
-      print("settings.clientId: ${settings.clientId}");
     } catch (e) {
       if (kDebugMode) {
         debugPrint("Network error: $e");
@@ -746,7 +746,6 @@ class _DubaiMijozSendOrdPageState extends State<DubaiMijozSendOrdPage> with Widg
       return;
     }
 
-    print("DATA: ${data}");
     if (data == null || data["ok"] != 1) {
       if (kDebugMode) {
         debugPrint("Response error: data null or data['ok'] != 1");

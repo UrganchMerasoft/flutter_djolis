@@ -307,7 +307,16 @@
   "payment_and_order_success": "To'lov muvaffaqiyatli amalga oshirildi va buyurtmangiz qabul qilindi",
   "order_not_sent": "Buyurtma yuborilmadi",
   "payment_ok_order_failed": "To'lovingiz muvaffaqiyatli o'tdi, lekin buyurtma serverga yuborilmadi. Qayta to'lash shart emas — faqat buyurtmani qayta yuboring.",
-  "try_again": "Qayta urinish"
-
-
+  "try_again": "Qayta urinish",
+  "pay_err_bank_declined": "Bank to'lovni rad etdi",
+  "pay_err_bank_unavailable": "Bank bilan aloqa yo'q. Keyinroq urinib ko'ring",
+  "pay_err_client_not_found": "Mijoz topilmadi. Iltimos, tizimga qaytadan kiring",
+  "pay_err_paid_not_saved": "To'lov amalga oshdi, lekin tizimda saqlanmadi. Qayta to'lamang — qo'llab-quvvatlash xizmatiga murojaat qiling.",
+  "pay_err_server_error": "Serverda xatolik yuz berdi. Keyinroq urinib ko'ring",
+  "pay_err_code_205": "Kartada mablag' yetarli emas",
+  "payment_error_title": "To'lov amalga oshmadi",
+  "payment_support_title": "Qo'llab-quvvatlash xizmatiga murojaat qiling",
+  "transfer_id_label": "To'lov raqami",
+  "start_over": "Boshidan boshlash",
+  "sms_code_wrong_hint": "SMS kod noto'g'ri yoki muddati o'tgan. Kodni qayta kiriting yoki boshidan boshlang."
 }

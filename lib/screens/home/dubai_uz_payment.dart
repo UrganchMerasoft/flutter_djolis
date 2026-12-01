@@ -13,6 +13,7 @@ import '../../app_localizations.dart';
 import '../../core/mysettings.dart';
 import '../../models/bank_cards_model.dart';
 import '../../services/utils.dart';
+import '../../core/safe_log.dart';
 
 class DubaiUzPayment extends StatefulWidget {
   const DubaiUzPayment({super.key});
@@ -169,8 +170,6 @@ class _DubaiUzPaymentState extends State<DubaiUzPayment> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: Theme.of(context).primaryColor)),
                   ),
                   onPressed: isSending ? null : () async {
-                    print("URL: $networkUrl");
-                    print("AMOUNT: ${amountController.text}");
                     if (amountController.text.isEmpty) {
                       showRedSnackBar(AppLocalizations.of(context).translate("enter_summ"));
                       return;
@@ -178,8 +177,6 @@ class _DubaiUzPaymentState extends State<DubaiUzPayment> {
                     setState(() => isSending = true);
                     await networkPayment(settings);
                     if (networkUrl.isNotEmpty) {
-                      print("URL: $networkUrl");
-                      print("AMOUNT: ${amountController.text}");
                       await launchUrl(
                         Uri.parse(networkUrl),
                         mode: LaunchMode.externalApplication,
@@ -241,8 +238,10 @@ class _DubaiUzPaymentState extends State<DubaiUzPayment> {
       data = jsonDecode(res.body);
     } catch (e) {
       _isLoading = false;
+      // $e ichida javob tanasi, ya'ni karta raqami bo'ladi — ekranga chiqmaydi.
+      SafeLog.error("cards-get", e);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error JSON.$e")));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).translate("error"))));
       }
       return;
     }
@@ -358,7 +357,7 @@ class _DubaiUzPaymentState extends State<DubaiUzPayment> {
           "summ": parseAmount(amountController.text),
         }),
       );
-      print("RESPONSE: ${res.body}");
+      SafeLog.debug("new-ngenius-uz", "status ${res.statusCode}");
     } catch (e) {
       if (kDebugMode) {
         debugPrint("Network error: $e");

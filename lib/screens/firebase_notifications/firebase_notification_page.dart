@@ -17,6 +17,7 @@ import 'package:http/http.dart';
 import 'package:provider/provider.dart';
 
 import '../../services/utils.dart';
+import '../../core/safe_log.dart';
 
 class FirebaseNotificationPage extends StatefulWidget {
   const FirebaseNotificationPage({super.key});
@@ -410,8 +411,9 @@ class _FirebaseNotificationPageState extends State<FirebaseNotificationPage> {
     try {
       data = jsonDecode(res.body);
     } catch (e) {
+      SafeLog.error("json", e);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error JSON.$e")));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).translate("error"))));
       }
       return;
     }

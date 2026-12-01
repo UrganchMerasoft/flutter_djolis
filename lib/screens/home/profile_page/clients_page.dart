@@ -13,6 +13,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../../core/mysettings.dart';
 import '../../../models/dic_clients.dart';
 import '../../../services/utils.dart';
+import '../../../core/safe_log.dart';
 
 class ClientsPage extends StatefulWidget {
   const ClientsPage({super.key});
@@ -421,8 +422,9 @@ class _ClientsPageState extends State<ClientsPage> {
           _isLoading = false;
         });
       }
+      SafeLog.error("json", e);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error JSON.$e")));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).translate("error"))));
       }
       return;
     }

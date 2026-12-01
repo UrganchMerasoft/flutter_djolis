@@ -18,6 +18,7 @@ import '../../models/new_click_model.dart';
 import '../../models/new_payme_model.dart';
 import '../../services/data_service.dart';
 import '../../services/utils.dart';
+import '../../core/safe_log.dart';
 
 class SendOrdPage extends StatefulWidget {
   final bool hasPromo;
@@ -772,8 +773,9 @@ class _SendOrdPageState extends State<SendOrdPage> {
     try {
       data = jsonDecode(res.body);
     } catch (e) {
+      SafeLog.error("json", e);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error JSON.$e")));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).translate("error"))));
       }
       return;
     }

@@ -21,6 +21,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/mysettings.dart';
 import '../../models/dic_prod.dart';
 import '../common/photo.dart';
+import '../../core/safe_log.dart';
 
 class CartPage extends StatefulWidget {
   final Function refreshCart;
@@ -902,8 +903,9 @@ class _CartPageState extends State<CartPage> {
     try {
       data = jsonDecode(res.body);
     } catch (e) {
+      SafeLog.error("json", e);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error parsing JSON: $e")));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).translate("error"))));
       }
       return;
     }

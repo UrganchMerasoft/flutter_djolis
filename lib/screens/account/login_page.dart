@@ -609,8 +609,8 @@ class _LoginPageState extends State<LoginPage> {
 
     final now = DateTime.now();
 
-    final hiddenStart = DateTime(2026, 1, 28, 20, 30); // 28-yanvar 2026 20:30
-    final hiddenEnd   = DateTime(2026, 1, 29, 12, 00); // 29-yanvar 2026 12:00
+    final hiddenStart = DateTime(2026, 8, 5, 14, 00); // 05-avgust 2026 14:00
+    final hiddenEnd   = DateTime(2026, 8, 6, 12, 00); // 06-avgust 2026 12:00
 
     if (now.isAfter(hiddenStart) && now.isBefore(hiddenEnd)) {
       _isButtonVisible = false;

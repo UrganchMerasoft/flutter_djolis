@@ -311,7 +311,6 @@ class _MijozHomePageState extends State<MijozHomePage> {
           "Authorization": "Bearer ${settings.token}",
         },
       );
-      debugPrint("$res");
     } catch (e) {
       _isLoading = false;
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Mijoz HomePage getAll Error")));

@@ -1,22 +1,28 @@
+import '../core/safe_log.dart';
+
+/// Serverdan kelgan karta ma'lumoti.
+///
+/// `cvv` bu modelda ataylab yo'q: CVV ni ilovada saqlash mumkin emas.
+/// Karta biriktirishda (`cards-add`) u to'g'ridan-to'g'ri maydondan
+/// so'rovga qo'yiladi va hech qayerda qolmaydi.
 class BankCardsModel {
   late int client_id;
   late String name;
-  late String cvv;
   late String pan;
   late String expiry;
 
   BankCardsModel({
     required this.client_id,
     required this.name,
-    required this.cvv,
     required this.pan,
     required this.expiry,
   });
 
-
+  /// Karta raqami hech qachon to'liq ko'rinmaydi — bu obyekt logga yoki
+  /// istisno matniga tushib qolishi mumkin.
   @override
   String toString() {
-    return 'BankCardsModel{client_id: $client_id, name: $name, pan: $pan, expiry: $expiry}';
+    return 'BankCardsModel{client_id: $client_id, name: $name, pan: ${maskPan(pan)}, expiry: $expiry}';
   }
 
   factory BankCardsModel.fromJson(Map<String, dynamic> json) {
@@ -25,7 +31,6 @@ class BankCardsModel {
       name: json["name"] ?? "",
       pan: json["pan"] ?? "",
       expiry: json["expiry"] ?? "",
-      cvv: json["cvv"] ?? "",
     );
   }
 
@@ -35,7 +40,6 @@ class BankCardsModel {
       "name": name,
       "pan": pan,
       "expiry": expiry,
-      "cvv": cvv,
     };
   }
 
@@ -45,7 +49,6 @@ class BankCardsModel {
       "name": name,
       "pan": pan,
       "expiry": expiry,
-      "cvv": cvv,
     };
   }
 
@@ -55,7 +58,6 @@ class BankCardsModel {
       name: map['name'] as String,
       pan: map['pan'] as String,
       expiry: map['expiry'] as String,
-      cvv: map['cvv'] as String? ?? "",
     );
   }
 }

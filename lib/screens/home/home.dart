@@ -34,6 +34,7 @@ import '../../models/news.dart';
 import '../common/photo.dart';
 import 'dashboard_page.dart';
 import 'my_chat_page.dart';
+import '../../core/safe_log.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -1434,7 +1435,7 @@ class _HomePageState extends State<HomePage> {
           "Authorization": "Bearer ${settings.token}",
         },
       );
-      debugPrint("getAll home: ${res.body}");
+      SafeLog.debug("home-get", "status ${res.statusCode}");
     } catch (e) {
       _isLoading = false;
       if (kDebugMode) {
@@ -1454,8 +1455,9 @@ class _HomePageState extends State<HomePage> {
       data = jsonDecode(res.body);
     } catch (e) {
       _isLoading = false;
+      SafeLog.error("json", e);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error JSON.$e")));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).translate("error"))));
       }
       return;
     }
@@ -1464,7 +1466,6 @@ class _HomePageState extends State<HomePage> {
       _isLoading = false;
       if (kDebugMode) {
         print("getAll home 869: Error data null or data['ok] != 1");
-        print("DATA: $data");
       }
       return;
     }

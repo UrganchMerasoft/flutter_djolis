@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../../app_localizations.dart';
 import '../../core/mysettings.dart';
 import '../../services/utils.dart';
+import '../../core/safe_log.dart';
 
 class MyPromo extends StatefulWidget {
   const MyPromo({super.key});
@@ -185,8 +186,9 @@ class _MyPromoState extends State<MyPromo> {
       data = jsonDecode(res.body);
     } catch (e) {
       debugPrint(e.toString());
+      SafeLog.error("json", e);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error JSON.$e")));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).translate("error"))));
       }
       return;
     }
