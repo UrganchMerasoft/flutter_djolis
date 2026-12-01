@@ -96,6 +96,8 @@ class Utils {
 
 
   Future<String?> getDeviceId() async {
+    // Web: qurilma identifikatori yo'q; dart:io Platform web'da ishlamaydi.
+    if (kIsWeb) return null;
     String deviceId = "";
     DeviceInfoPlugin deviceInfoPlugin = DeviceInfoPlugin();
     try {

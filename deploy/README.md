@@ -60,19 +60,25 @@ Brauzerda saytni ochsangiz, login ekrani chiqishi kerak.
 
 ## Yangi versiya chiqarish
 
-Yangi `cpuapp-web.zip` kelganda eski fayllarni **to'liq** o'chirib, yangisini oching:
+Yangi `cpuapp-web.zip` kelganda eski fayllarni **to'liq** almashtiring: yangisini alohida papkaga oching, so'ng papkalarni almashtiring:
 
 ```bash
-rm -rf /var/www/cpuapp.djolis.com/*
-unzip cpuapp-web.zip -d /var/www/cpuapp.djolis.com
+unzip cpuapp-web.zip -d /var/www/cpuapp.djolis.com.new
+mv /var/www/cpuapp.djolis.com /var/www/cpuapp.djolis.com.old && mv /var/www/cpuapp.djolis.com.new /var/www/cpuapp.djolis.com && rm -rf /var/www/cpuapp.djolis.com.old
 ```
 
-nginx'ni qayta yuklash shart emas. Eski fayllarni ustidan yozish o'rniga o'chirish kerak, aks holda eski versiyaning fayllari papkada qolib ketadi.
+Nega shunday: `rm` va `unzip` orasida `main.dart.js` vaqtincha yo'q bo'ladi va `try_files` uning o'rniga `index.html` qaytaradi, shuning uchun foydalanuvchilarda sayt buziladi; papkani almashtirish esa bir lahzada bajariladi.
+
+nginx'ni qayta yuklash shart emas. Eski fayllar papkada qolib ketmasligi uchun ustidan yozmang, aynan almashtiring.
 
 ## Nima qilmaslik kerak
 
 - `Cache-Control` ni uzoq muddatli keshga (`max-age=...`, `immutable`) o'zgartirmang. Flutter fayl nomlariga versiya qo'shmaydi, shuning uchun foydalanuvchilar yangi versiyani ko'rmay qoladi.
 - Kamerani taqiqlaydigan `Permissions-Policy` yoki qattiq `Content-Security-Policy` qo'shmang.
+
+## Xavfsizlik
+
+Web versiyada sessiya yangilash tokeni brauzerning localStorage'ida saqlanadi (flutter_secure_storage web). Shuning uchun saytga uchinchi tomon skriptlarini (analitika, reklama, vidjetlar) qo'shmang. Safari brauzer tabida (uy ekraniga qo'shilgan ilovada emas) sayt ~7 kun ochilmasa, brauzer saqlangan ma'lumotlarni o'chirib yuborishi mumkin: foydalanuvchi qayta kiradi, bu normal holat.
 
 ## API uchun eslatma (shoshilinch emas)
 
