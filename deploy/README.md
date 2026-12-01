@@ -63,6 +63,7 @@ Brauzerda saytni ochsangiz, login ekrani chiqishi kerak.
 Yangi `cpuapp-web.zip` kelganda eski fayllarni **to'liq** almashtiring: yangisini alohida papkaga oching, so'ng papkalarni almashtiring:
 
 ```bash
+rm -rf /var/www/cpuapp.djolis.com.new   # oldingi muvaffaqiyatsiz urinishdan qolgan bo'lsa
 unzip cpuapp-web.zip -d /var/www/cpuapp.djolis.com.new
 mv /var/www/cpuapp.djolis.com /var/www/cpuapp.djolis.com.old && mv /var/www/cpuapp.djolis.com.new /var/www/cpuapp.djolis.com && rm -rf /var/www/cpuapp.djolis.com.old
 ```
