@@ -11,7 +11,7 @@ import 'package:http/http.dart' as http;
 import '../support/api_client_helpers.dart';
 import '../support/l10n_helpers.dart';
 
-const _scanned = 'INWENSLOGIN:men:Zk3vR8pQx1LmT7cY2uN9aw';
+const _scanned = 'INWENSLOGIN:djolis:Zk3vR8pQx1LmT7cY2uN9aw';
 
 const _tokenJson = '{"accessToken":"a","tokenType":"Bearer",'
     '"refreshToken":"r","accessExpiresInMinutes":15,'
@@ -39,7 +39,7 @@ class _Harness {
 Future<_Harness> _pump(
   WidgetTester tester, {
   http.Response Function()? response,
-  String tenant = 'men',
+  String tenant = 'djolis',
 }) async {
   final requests = <http.BaseRequest>[];
   final popped = <bool?>[];
@@ -109,7 +109,7 @@ void main() {
   testWidgets('to\'lov kodi: alohida matn, so\'rov yo\'q', (tester) async {
     final h = await _pump(tester);
 
-    await _scan(tester, h, 'INWENSPAY:men:Vb3xg0yS1QXJ2e1cH8m9zA');
+    await _scan(tester, h, 'INWENSPAY:djolis:Vb3xg0yS1QXJ2e1cH8m9zA');
 
     expect(_failure(tester),
         'Bu to\'lov kodi. Kirish uchun xodimdan boshqa kod so\'rang.');
@@ -170,7 +170,7 @@ void main() {
       tester,
       response: () => _res(
           '{"status":400,"errorCode":"ESHOP_UNKNOWN_TENANT",'
-          '"message":"Bunday kompaniya topilmadi.","tenantId":"men"}',
+          '"message":"Bunday kompaniya topilmadi.","tenantId":"djolis"}',
           400),
     );
 

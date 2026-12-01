@@ -139,7 +139,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(seen.url.path, '/eshop/auth/company');
-    expect(seen.headers['X-Tenant-ID'], 'men');
+    expect(seen.headers['X-Tenant-ID'], 'djolis');
     // Kompaniya nomi ekranda ko'rsatilmaydi (logotipning o'zi yetarli),
     // lekin chaqiruv `loginMethods` uchun baribir yuboriladi.
     expect(find.text('Djolisman'), findsNothing);
@@ -244,7 +244,7 @@ void main() {
     expect(entered, 1);
     final login = seen.last;
     expect(login.url.path, '/eshop/auth/login');
-    expect(login.headers['X-Tenant-ID'], 'men');
+    expect(login.headers['X-Tenant-ID'], 'djolis');
     // Xato bannerisiz.
     expect(find.byKey(const ValueKey('eshop-login-error')), findsNothing);
     // Telefon saqlanadi: u sessiyada ham, token javobida ham yo'q, lekin

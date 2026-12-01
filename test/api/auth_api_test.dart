@@ -51,7 +51,7 @@ void main() {
       expect(seen.headers.containsKey('Authorization'), isFalse);
     });
 
-    test('sessiyasiz (login oldidan) tenant standart `men`', () async {
+    test('sessiyasiz (login oldidan) tenant standart `djolis`', () async {
       late http.BaseRequest seen;
       final api = AuthApi(makeClient(Session(store: InMemorySecureStore()), (req) async {
         seen = req;
@@ -60,7 +60,7 @@ void main() {
 
       await api.company();
 
-      expect(seen.headers['X-Tenant-ID'], 'men');
+      expect(seen.headers['X-Tenant-ID'], 'djolis');
     });
 
     test('aniq tenant berilsa, o\'sha ketadi', () async {
@@ -109,14 +109,14 @@ void main() {
         return http.Response(_tokenJson, 200);
       }));
 
-      await api.login(phone: '+998 90 123-45-67', password: '4821', tenant: 'men');
+      await api.login(phone: '+998 90 123-45-67', password: '4821', tenant: 'djolis');
 
       expect(seen.method, 'POST');
       expect(seen.url.path, '/eshop/auth/login');
       expect(jsonDecode(seen.body), {'login': '+998901234567', 'password': '4821'});
       expect(session.customerId, 4410);
       expect(session.isLoggedIn, isTrue);
-      expect(session.tenant, 'men');
+      expect(session.tenant, 'djolis');
       expect(session.accessToken, 'a2');
       expect(session.refreshToken, 'r2');
       expect(session.customerName, 'Clinic A');
@@ -146,7 +146,7 @@ void main() {
       }));
 
       await expectLater(
-        api.login(phone: '+998901234567', password: 'xato', tenant: 'men'),
+        api.login(phone: '+998901234567', password: 'xato', tenant: 'djolis'),
         throwsA(isA<ApiException>().having((e) => e.status, 'status', 401)),
       );
 
@@ -163,7 +163,7 @@ void main() {
       ));
 
       await expectLater(
-        api.login(phone: '+998901234567', password: 'p', tenant: 'men'),
+        api.login(phone: '+998901234567', password: 'p', tenant: 'djolis'),
         throwsA(isA<ApiException>().having((e) => e.status, 'status', 503)),
       );
 
@@ -177,7 +177,7 @@ void main() {
       ));
 
       await expectLater(
-        api.login(phone: '+998901234567', password: 'p', tenant: 'men'),
+        api.login(phone: '+998901234567', password: 'p', tenant: 'djolis'),
         throwsA(isA<ApiException>()),
       );
     });
@@ -209,7 +209,7 @@ void main() {
         }));
 
         await expectLater(
-          api.login(phone: bad, password: 'p', tenant: 'men'),
+          api.login(phone: bad, password: 'p', tenant: 'djolis'),
           throwsA(isA<ArgumentError>()),
         );
 
@@ -226,7 +226,7 @@ void main() {
       ));
 
       await expectLater(
-        api.login(phone: '+998901234567', password: 'S3cretPwd', tenant: 'men'),
+        api.login(phone: '+998901234567', password: 'S3cretPwd', tenant: 'djolis'),
         throwsA(isA<ApiException>()
             .having((e) => e.toString(), 'toString', isNot(contains('S3cretPwd')))
             .having((e) => e.message, 'message', 'Telefon yoki parol xato')),
@@ -244,7 +244,7 @@ void main() {
       ));
 
       await expectLater(
-        api.login(phone: '+998901234567', password: 'S3cretPwd', tenant: 'men'),
+        api.login(phone: '+998901234567', password: 'S3cretPwd', tenant: 'djolis'),
         throwsA(isA<ApiException>()),
       );
 
@@ -341,7 +341,7 @@ void main() {
       final session = _ThrowingClearSession();
       await session.signIn(
         const TokenResponse(accessToken: 'a', refreshToken: 'r9', accessExpiresInMinutes: 15),
-        tenant: 'men',
+        tenant: 'djolis',
       );
       final api = AuthApi(makeClient(session, (req) async {
         seen.complete(req);
@@ -370,11 +370,11 @@ void main() {
         return http.Response(tokenJson, 200);
       }));
 
-      await api.qrLogin(scanned: scanned, tenant: 'men');
+      await api.qrLogin(scanned: scanned, tenant: 'djolis');
 
       expect(seen.method, 'POST');
       expect(seen.url.path, '/eshop/auth/qr-login');
-      expect(seen.headers['X-Tenant-ID'], 'men');
+      expect(seen.headers['X-Tenant-ID'], 'djolis');
       // Kirish chaqiruvi tokensiz ketadi.
       expect(seen.headers.containsKey('Authorization'), isFalse);
       expect(
@@ -382,7 +382,7 @@ void main() {
         {'token': scanned},
       );
       expect(session.isLoggedIn, isTrue);
-      expect(session.tenant, 'men');
+      expect(session.tenant, 'djolis');
     });
 
     test('telefon saqlanmaydi — bu oqimda u yo\'q', () async {
@@ -391,7 +391,7 @@ void main() {
         return http.Response(tokenJson, 200);
       }));
 
-      await api.qrLogin(scanned: scanned, tenant: 'men');
+      await api.qrLogin(scanned: scanned, tenant: 'djolis');
 
       // `MySettings.hidesCardPayment` keyin `GET /eshop/profile` dan
       // to'ldiriladi (`EshopShell._ensurePhone`).
@@ -406,7 +406,7 @@ void main() {
         return http.Response(tokenJson, 200);
       }));
 
-      expect(() => api.qrLogin(scanned: '  ', tenant: 'men'),
+      expect(() => api.qrLogin(scanned: '  ', tenant: 'djolis'),
           throwsArgumentError);
       expect(called, isFalse);
     });
@@ -420,7 +420,7 @@ void main() {
           )));
 
       await expectLater(
-        api.qrLogin(scanned: scanned, tenant: 'men'),
+        api.qrLogin(scanned: scanned, tenant: 'djolis'),
         throwsA(isA<ApiException>().having((e) => e.status, 'status', 401)),
       );
       expect(session.isLoggedIn, isFalse);
@@ -432,7 +432,7 @@ void main() {
           session, (req) async => http.Response('{"customerId":1}', 200)));
 
       await expectLater(
-        api.qrLogin(scanned: scanned, tenant: 'men'),
+        api.qrLogin(scanned: scanned, tenant: 'djolis'),
         throwsA(isA<ApiException>()),
       );
       expect(session.isLoggedIn, isFalse);

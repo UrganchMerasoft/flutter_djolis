@@ -25,7 +25,7 @@ const _legacy = <String, Object>{
   'clientFio': 'Ali',
   'djolisPayType': 'cash',
   'clientAddress': 'Toshkent',
-  'baseName': 'men',
+  'baseName': 'djolis',
   'payInfo': 'x',
   'botToken': 'secret',
   'botChatId': 77,

@@ -40,7 +40,7 @@ void main() {
 
       await client.getJson('/eshop/profile');
 
-      expect(seen.headers['X-Tenant-ID'], 'men');
+      expect(seen.headers['X-Tenant-ID'], 'djolis');
       expect(seen.headers['X-App-Version'], '1.0.5+5');
       expect(seen.headers['Accept-Language'], 'uz');
       expect(seen.headers['Authorization'], 'Bearer a1');
@@ -102,7 +102,7 @@ void main() {
 
       expect(seen.headers.containsKey('Authorization'), isFalse,
           reason: 'aks holda "Bearer null" ketadi');
-      expect(seen.headers['X-Tenant-ID'], 'men');
+      expect(seen.headers['X-Tenant-ID'], 'djolis');
     });
 
     test('auth: false bo\'lsa Authorization yuborilmaydi', () async {
@@ -120,7 +120,7 @@ void main() {
       await client.getJson('/eshop/auth/company', auth: false);
 
       expect(seen.headers.containsKey('Authorization'), isFalse);
-      expect(seen.headers['X-Tenant-ID'], 'men');
+      expect(seen.headers['X-Tenant-ID'], 'djolis');
     });
   });
 
@@ -875,13 +875,13 @@ void main() {
       final client = await _client((req) async {
         seen.add(req.headers['X-Tenant-ID']);
         return http.Response('{}', 200);
-      }); // sessiya tenanti: men
+      }); // sessiya tenanti: djolis
 
       await client.postJson('/eshop/auth/login', body: const {}, tenant: 'dubai');
       await client.getJson('/eshop/profile', tenant: 'dubai');
       await client.getJson('/eshop/profile');
 
-      expect(seen, ['dubai', 'dubai', 'men']);
+      expect(seen, ['dubai', 'dubai', 'djolis']);
     });
 
     test('sessiya ham, tenant ham yo\'q bo\'lsa standart tenant', () async {
@@ -894,7 +894,7 @@ void main() {
       await client.getJson('/eshop/auth/company');
       await client.getJson('/eshop/auth/company', tenant: 'dubai');
 
-      expect(seen, ['men', 'dubai']);
+      expect(seen, ['djolis', 'dubai']);
     });
   });
 

@@ -340,7 +340,7 @@ class _EshopProfilePageState extends State<EshopProfilePage> {
                   onTap: () => _showQr(
                     sheet,
                     'Google Play',
-                    'assets/images/qr_djolis_men_google.jpg',
+                    'assets/images/qr_google_djolis.jpg',
                   ),
                 ),
               if (showGoogle && showApple) const SizedBox(height: 12),
@@ -351,7 +351,7 @@ class _EshopProfilePageState extends State<EshopProfilePage> {
                   onTap: () => _showQr(
                     sheet,
                     'App Store',
-                    'assets/images/qr_djolis_men_apple.jpg',
+                    'assets/images/qr_djolis_appstore.jpg',
                   ),
                 ),
             ],

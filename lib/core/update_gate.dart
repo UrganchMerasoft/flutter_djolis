@@ -55,13 +55,14 @@ final UpdateGate updateGate = UpdateGate();
 
 /// Joriy platformaning do'kon havolasi.
 ///
-/// Havolalar ilovadagi QR rasmlaridan olingan (`assets/images/qr_djolis_men_*`)
+/// Havolalar ilovadagi QR rasmlaridan olingan (`assets/images/qr_google_djolis.jpg`,
+/// `qr_djolis_appstore.jpg`)
 /// — ular testerlarga tarqatiladigan o'sha manzillar.
 String storeUrl({TargetPlatform? platform}) {
   final ios = platform == null
       ? Platform.isIOS || Platform.isMacOS
       : platform == TargetPlatform.iOS || platform == TargetPlatform.macOS;
   return ios
-      ? 'https://apps.apple.com/us/app/djolis-men/id6756433895'
-      : 'https://play.google.com/store/apps/details?id=uz.merasoft.flutter_djolis_men';
+      ? 'https://apps.apple.com/app/id6736938912'
+      : 'https://play.google.com/store/apps/details?id=uz.merasoft.flutter_djolis';
 }

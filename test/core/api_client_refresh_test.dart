@@ -202,7 +202,7 @@ void main() {
 
       expect(refreshReq.method, 'POST');
       expect(_refreshTokenIn(refreshReq), 'r1');
-      expect(refreshReq.headers['X-Tenant-ID'], 'men');
+      expect(refreshReq.headers['X-Tenant-ID'], 'djolis');
       expect(refreshReq.headers['X-App-Version'], '1.0.5+5');
       expect(refreshReq.headers.containsKey('Authorization'), isFalse);
     });
@@ -371,7 +371,7 @@ void main() {
 
       expect(tenants, [
         '/eshop/profile:dubai',
-        '/eshop/auth/refresh:men',
+        '/eshop/auth/refresh:djolis',
         '/eshop/profile:dubai',
       ]);
     });
@@ -485,7 +485,7 @@ void main() {
 
         // A chiqdi, B kirdi.
         await session.clear();
-        await session.signIn(bTokens, tenant: 'men');
+        await session.signIn(bTokens, tenant: 'djolis');
 
         // B: 401 → refresh kerak.
         final bRequest = client.getJson('/eshop/profile');
@@ -531,7 +531,7 @@ void main() {
       final order = client.postJson('/eshop/orders', body: const {'items': []});
       await Future<void>.delayed(const Duration(milliseconds: 10));
       await session.clear();
-      await session.signIn(bTokens, tenant: 'men');
+      await session.signIn(bTokens, tenant: 'djolis');
       gate.complete();
 
       await expectLater(order, throwsA(isA<SessionExpired>()));
@@ -562,7 +562,7 @@ void main() {
       while (session.accessToken != 'yangi') {
         await Future<void>.delayed(const Duration(milliseconds: 1));
       }
-      final signIn = session.signIn(bTokens, tenant: 'men');
+      final signIn = session.signIn(bTokens, tenant: 'djolis');
       store.writeGate!.complete();
       await signIn;
 
@@ -644,7 +644,7 @@ void main() {
 
         // A chiqdi, B kirdi; B ning so'rovi o'z refresh'ini (rB) boshlaydi.
         await session.clear();
-        await session.signIn(bTokens, tenant: 'men');
+        await session.signIn(bTokens, tenant: 'djolis');
         final bRequest = client.getJson('/eshop/debt');
         await pause();
         expect(refreshesBy, {'r1': 1, 'rB': 1});
@@ -786,7 +786,7 @@ void main() {
         final expired = expectLater(request, throwsA(isA<SessionExpired>()));
         await Future<void>.delayed(const Duration(milliseconds: 10));
         await session.clear();
-        await session.signIn(bTokens, tenant: 'men');
+        await session.signIn(bTokens, tenant: 'djolis');
         gate.complete();
 
         await expired;
@@ -807,7 +807,7 @@ void main() {
       final expired = expectLater(request, throwsA(isA<SessionExpired>()));
       await Future<void>.delayed(const Duration(milliseconds: 10));
       await session.clear();
-      await session.signIn(bTokens, tenant: 'men');
+      await session.signIn(bTokens, tenant: 'djolis');
       gate.complete();
 
       await expired;
@@ -825,7 +825,7 @@ void main() {
 
       final request = client.postJson('/eshop/auth/login', body: const {});
       await Future<void>.delayed(const Duration(milliseconds: 10));
-      await session.signIn(bTokens, tenant: 'men');
+      await session.signIn(bTokens, tenant: 'djolis');
       gate.complete();
 
       expect(await request, {'accessToken': 'x'});

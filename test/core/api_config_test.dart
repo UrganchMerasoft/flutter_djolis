@@ -16,9 +16,9 @@ void main() {
   });
 
   group('tenantForPhone', () {
-    test('+998 uchun men', () {
-      expect(tenantForPhone('+998 90 123-45-67'), 'men');
-      expect(tenantForPhone('998901234567'), 'men');
+    test('+998 uchun djolis', () {
+      expect(tenantForPhone('+998 90 123-45-67'), 'djolis');
+      expect(tenantForPhone('998901234567'), 'djolis');
     });
 
     test('+971 uchun null — Dubai tenanti hali yo\'q', () {
@@ -49,14 +49,14 @@ void main() {
 
     test('00 xalqaro prefiksi + ga aylanadi', () {
       expect(normalizePhone('00998901234567'), '+998901234567');
-      expect(tenantForPhone('00998901234567'), 'men');
+      expect(tenantForPhone('00998901234567'), 'djolis');
     });
   });
 
   group('ApiConfig', () {
     test('base URL va tenant qiymatlari', () {
       expect(ApiConfig.baseUrl, 'https://api.inwens.djolis.com');
-      expect(ApiConfig.tenantUz, 'men');
+      expect(ApiConfig.tenantUz, 'djolis');
       expect(ApiConfig.tenantDubai, isEmpty);
     });
   });

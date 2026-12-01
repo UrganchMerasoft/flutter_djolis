@@ -5,10 +5,10 @@ class ApiConfig {
   static const String baseUrl = 'https://api.inwens.djolis.com';
 
   /// `+998` mijozlari uchun kompaniya.
-  static const String tenantUz = 'men';
+  static const String tenantUz = 'djolis';
 
-  /// Dubai kompaniyasi yangi serverda hali yaratilmagan (N1).
-  /// Egasi tenant id bersa shu yerga yoziladi, boshqa kod o'zgarmaydi.
+  /// Dubai — faqat UZ cutover (egasi qarori 2026-12-01); `dubai` tenanti
+  /// tasdiqlansa alohida build'da (BACKEND_QUESTIONS Q2).
   static const String tenantDubai = '';
 
   static const Duration defaultTimeout = Duration(seconds: 25);

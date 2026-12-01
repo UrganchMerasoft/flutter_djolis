@@ -15,7 +15,7 @@ void main() {
     // chizilmaydi — raqam shu yerdan kelishi kerak.
     final store = InMemorySecureStore();
     final first = Session(store: store);
-    await first.signIn(_token(), tenant: 'men', login: '+998977406675');
+    await first.signIn(_token(), tenant: 'djolis', login: '+998977406675');
 
     expect(first.login, '+998977406675');
 
@@ -28,7 +28,7 @@ void main() {
   test('chiqishda login ham o\'chadi', () async {
     final store = InMemorySecureStore();
     final s = Session(store: store);
-    await s.signIn(_token(), tenant: 'men', login: '+998977406675');
+    await s.signIn(_token(), tenant: 'djolis', login: '+998977406675');
 
     await s.clear();
     expect(s.login, isNull);
@@ -40,7 +40,7 @@ void main() {
 
   test('login berilmasa sessiya avvalgidek ishlaydi', () async {
     final s = Session(store: InMemorySecureStore());
-    await s.signIn(_token(), tenant: 'men');
+    await s.signIn(_token(), tenant: 'djolis');
 
     expect(s.login, isNull);
     expect(s.isLoggedIn, isTrue);

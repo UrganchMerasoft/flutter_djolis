@@ -40,11 +40,11 @@ void main() {
   test('do\'kon havolasi platformaga qarab tanlanadi', () {
     expect(
       storeUrl(platform: TargetPlatform.iOS),
-      'https://apps.apple.com/us/app/djolis-men/id6756433895',
+      'https://apps.apple.com/app/id6736938912',
     );
     expect(
       storeUrl(platform: TargetPlatform.android),
-      contains('id=uz.merasoft.flutter_djolis_men'),
+      'https://play.google.com/store/apps/details?id=uz.merasoft.flutter_djolis',
     );
   });
 }

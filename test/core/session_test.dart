@@ -46,14 +46,14 @@ void main() {
     test('refresh token va tenant ni secure storage dan oladi', () async {
       final store = InMemorySecureStore();
       await store.write(_kRefresh, 'r9');
-      await store.write(_kTenant, 'men');
+      await store.write(_kTenant, 'djolis');
 
       final s = Session(store: store);
       await s.restore();
 
       expect(s.isLoggedIn, isTrue);
       expect(s.refreshToken, 'r9');
-      expect(s.tenant, 'men');
+      expect(s.tenant, 'djolis');
       // Access token xotirada saqlanmaydi — birinchi 401 da yangilanadi.
       expect(s.accessToken, isNull);
     });
@@ -61,7 +61,7 @@ void main() {
     test('saqlangan juftlik bo\'lsa tinglovchilarni xabardor qiladi', () async {
       final store = InMemorySecureStore();
       await store.write(_kRefresh, 'r9');
-      await store.write(_kTenant, 'men');
+      await store.write(_kTenant, 'djolis');
       final s = Session(store: store);
       final calls = _countNotifications(s);
 
@@ -91,7 +91,7 @@ void main() {
 
     test('faqat tenant bor, refresh token yo\'q — hech narsa tiklanmaydi', () async {
       final store = InMemorySecureStore();
-      await store.write(_kTenant, 'men');
+      await store.write(_kTenant, 'djolis');
 
       final s = Session(store: store);
       await s.restore();
@@ -103,7 +103,7 @@ void main() {
     test('bo\'sh satrlar yo\'q deb hisoblanadi', () async {
       final store = InMemorySecureStore();
       await store.write(_kRefresh, '');
-      await store.write(_kTenant, 'men');
+      await store.write(_kTenant, 'djolis');
 
       final s = Session(store: store);
       await s.restore();
@@ -120,7 +120,7 @@ void main() {
       // xato beradi: yaroqli refresh tokenni o'chirish mijozni bekorga chiqarib yuborardi.
       final store = FaultySecureStore();
       await store.write(_kRefresh, 'r9');
-      await store.write(_kTenant, 'men');
+      await store.write(_kTenant, 'djolis');
       store.failReads = true;
 
       final s = Session(store: store);
@@ -134,7 +134,7 @@ void main() {
       // Xato o'tib ketgach, qiymatlar joyida.
       store.failReads = false;
       expect(await store.read(_kRefresh), 'r9');
-      expect(await store.read(_kTenant), 'men');
+      expect(await store.read(_kTenant), 'djolis');
     });
 
     test('restore davomida boshlangan signIn restore tomonidan bosib ketilmaydi', () async {
@@ -145,7 +145,7 @@ void main() {
       final pending = s.restore();
       await Future<void>.delayed(Duration.zero); // birinchi o'qish qo'llandi
 
-      await s.signIn(_login('aB', 'rB'), tenant: 'men');
+      await s.signIn(_login('aB', 'rB'), tenant: 'djolis');
       store.readGate!.complete();
       await pending;
 
@@ -158,7 +158,7 @@ void main() {
     test('o\'qish xatosi oldingi sessiyani ham tozalaydi', () async {
       final store = FaultySecureStore();
       final s = Session(store: store);
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
 
       store.failReads = true;
       await s.restore();
@@ -171,12 +171,12 @@ void main() {
     test('oldingi signIn dan keyin restore access token va mijozni qoldirmaydi', () async {
       final store = InMemorySecureStore();
       final s = Session(store: store);
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
 
       await s.restore();
 
       expect(s.refreshToken, 'r1');
-      expect(s.tenant, 'men');
+      expect(s.tenant, 'djolis');
       expect(s.accessToken, isNull);
       expect(s.customerId, isNull);
       expect(s.customerName, isNull);
@@ -185,7 +185,7 @@ void main() {
     test('oldingi signIn dan keyin saqlagich bo\'sh bo\'lsa restore chiqarib yuboradi', () async {
       final store = InMemorySecureStore();
       final s = Session(store: store);
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
       await store.delete(_kRefresh);
       await store.delete(_kTenant);
 
@@ -201,23 +201,23 @@ void main() {
     test('tokenlarni saqlaydi va mijozni eslab qoladi', () async {
       final store = InMemorySecureStore();
       final s = Session(store: store);
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
 
       expect(s.isLoggedIn, isTrue);
       expect(s.accessToken, 'a1');
-      expect(s.tenant, 'men');
+      expect(s.tenant, 'djolis');
       expect(s.customerId, 4410);
       expect(s.customerName, 'Clinic A');
       expect(await store.read(_kRefresh), 'r1');
-      expect(await store.read(_kTenant), 'men');
+      expect(await store.read(_kTenant), 'djolis');
     });
 
     test('hammasini almashtiradi: oldingi mijoz kimligi o\'tib ketmaydi', () async {
       final s = Session(store: InMemorySecureStore());
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
 
       // Boshqa mijoz kiryapti, javobda mijoz maydonlari yo'q.
-      await s.signIn(_refresh('a2', 'r2'), tenant: 'men');
+      await s.signIn(_refresh('a2', 'r2'), tenant: 'djolis');
 
       expect(s.accessToken, 'a2');
       expect(s.refreshToken, 'r2');
@@ -228,7 +228,7 @@ void main() {
     test('tenant ni almashtira oladi', () async {
       final store = InMemorySecureStore();
       final s = Session(store: store);
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
       await s.signIn(_login('a2', 'r2'), tenant: 'other');
 
       expect(s.tenant, 'other');
@@ -239,14 +239,14 @@ void main() {
       final s = Session(store: InMemorySecureStore());
       final calls = _countNotifications(s);
 
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
       expect(calls(), 1);
     });
 
     test('yaroqsiz token ArgumentError tashlaydi va hech narsani o\'zgartirmaydi', () async {
       final store = FaultySecureStore();
       final s = Session(store: store);
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
       final writesBefore = store.writes.length;
       final calls = _countNotifications(s);
 
@@ -260,11 +260,11 @@ void main() {
 
       expect(s.accessToken, 'a1');
       expect(s.refreshToken, 'r1');
-      expect(s.tenant, 'men');
+      expect(s.tenant, 'djolis');
       expect(s.customerName, 'Clinic A');
       expect(store.writes.length, writesBefore);
       expect(await store.read(_kRefresh), 'r1');
-      expect(await store.read(_kTenant), 'men');
+      expect(await store.read(_kTenant), 'djolis');
       expect(calls(), 0);
     });
 
@@ -273,7 +273,7 @@ void main() {
       // yuborardi — tasodifiy logout ko'rinishida.
       final store = FaultySecureStore();
       final s = Session(store: store);
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
       final writesBefore = store.writes.length;
 
       for (final blank in ['', '   ', '\t']) {
@@ -281,14 +281,14 @@ void main() {
       }
 
       expect(s.accessToken, 'a1');
-      expect(s.tenant, 'men');
+      expect(s.tenant, 'djolis');
       expect(store.writes.length, writesBefore);
     });
 
     test('ArgumentError xabari tokenni oshkor qilmaydi', () async {
       final s = Session(store: InMemorySecureStore());
       try {
-        await s.signIn(_refresh('secret-access', ''), tenant: 'men');
+        await s.signIn(_refresh('secret-access', ''), tenant: 'djolis');
         fail('tashlashi kerak edi');
       } on ArgumentError catch (e) {
         expect(e.toString(), isNot(contains('secret-access')));
@@ -300,12 +300,12 @@ void main() {
       final s = Session(store: store);
       final calls = _countNotifications(s);
 
-      await s.signIn(_login('a1', 'r1'), tenant: 'men'); // tashlamasligi kerak
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis'); // tashlamasligi kerak
 
       expect(s.isLoggedIn, isTrue);
       expect(s.accessToken, 'a1');
       expect(s.refreshToken, 'r1');
-      expect(s.tenant, 'men');
+      expect(s.tenant, 'djolis');
       expect(s.customerName, 'Clinic A');
       expect(calls(), 1);
     });
@@ -315,13 +315,13 @@ void main() {
       // eski refresh token juftligi hosil bo'lmaydi.
       final store = FaultySecureStore();
       final s = Session(store: store);
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
       store.failWrites = true;
 
       await s.signIn(_login('a2', 'r2'), tenant: 'other');
 
       expect(await store.read(_kRefresh), 'r1');
-      expect(await store.read(_kTenant), 'men');
+      expect(await store.read(_kTenant), 'djolis');
     });
 
     test('yozuv o\'rtasida clear — tenant yetim bo\'lib yozilmaydi', () async {
@@ -329,7 +329,7 @@ void main() {
       final s = Session(store: store);
 
       store.writeGate = Completer<void>();
-      final pending = s.signIn(_login('a1', 'r1'), tenant: 'men');
+      final pending = s.signIn(_login('a1', 'r1'), tenant: 'djolis');
       await Future<void>.delayed(Duration.zero); // refresh token yozildi
 
       await s.clear();
@@ -346,22 +346,22 @@ void main() {
     test('tokenlarni almashtiradi, tenant va mijoz kimligini o\'zgartirmaydi', () async {
       final store = InMemorySecureStore();
       final s = Session(store: store);
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
 
       expect(await s.rotate(_refresh('a2', 'r2'), expectedRefreshToken: 'r1'), isTrue);
 
       expect(s.accessToken, 'a2');
       expect(s.refreshToken, 'r2');
-      expect(s.tenant, 'men');
+      expect(s.tenant, 'djolis');
       expect(s.customerId, 4410);
       expect(s.customerName, 'Clinic A');
       expect(await store.read(_kRefresh), 'r2');
-      expect(await store.read(_kTenant), 'men');
+      expect(await store.read(_kTenant), 'djolis');
     });
 
     test('ketma-ket rotate mijoz kimligini yo\'qotmaydi', () async {
       final s = Session(store: InMemorySecureStore());
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
 
       await s.rotate(_refresh('a2', 'r2'), expectedRefreshToken: 'r1');
       await s.rotate(_refresh('a3', 'r3'), expectedRefreshToken: 'r2');
@@ -372,7 +372,7 @@ void main() {
 
     test('javobdagi boshqa mijoz maydonlari kimlikni o\'zgartirmaydi', () async {
       final s = Session(store: InMemorySecureStore());
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
 
       await s.rotate(
         TokenResponse(
@@ -392,7 +392,7 @@ void main() {
     test('yaroqsiz token ArgumentError tashlaydi va hech narsani o\'zgartirmaydi', () async {
       final store = FaultySecureStore();
       final s = Session(store: store);
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
       final writesBefore = store.writes.length;
 
       for (final bad in [
@@ -416,7 +416,7 @@ void main() {
 
     test('oddiy rotate tinglovchilarni bezovta qilmaydi', () async {
       final s = Session(store: InMemorySecureStore());
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
       final calls = _countNotifications(s);
 
       await s.rotate(_refresh('a2', 'r2'), expectedRefreshToken: 'r1');
@@ -428,7 +428,7 @@ void main() {
     test('saqlagich yozishda yiqilsa ham yangi tokenlar xotirada qoladi', () async {
       final store = FaultySecureStore();
       final s = Session(store: store);
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
       store.failWrites = true;
 
       expect(await s.rotate(_refresh('a2', 'r2'), expectedRefreshToken: 'r1'), isTrue); // tashlamasligi kerak
@@ -436,14 +436,14 @@ void main() {
       expect(s.isLoggedIn, isTrue);
       expect(s.accessToken, 'a2');
       expect(s.refreshToken, 'r2');
-      expect(s.tenant, 'men');
+      expect(s.tenant, 'djolis');
       expect(s.customerName, 'Clinic A');
     });
 
     test('clear dan keyin kelgan rotate sessiyani tiriltirmaydi', () async {
       final store = FaultySecureStore();
       final s = Session(store: store);
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
 
       // Refresh so'rovi havoda; foydalanuvchi chiqib ketdi; javob endi keldi.
       await s.clear();
@@ -464,7 +464,7 @@ void main() {
     test('expectedRefreshToken mos kelmasa (eskirgan javob) hech narsa o\'zgarmaydi', () async {
       final store = FaultySecureStore();
       final s = Session(store: store);
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
       await s.rotate(_refresh('a2', 'r2'), expectedRefreshToken: 'r1');
       final writesBefore = store.writes.length;
 
@@ -482,7 +482,7 @@ void main() {
       final s = Session(store: store);
 
       // A kirdi va uning refresh so'rovi r1 bilan havoga ketdi.
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
       const sentWith = 'r1';
 
       // So'rov havoda: A chiqib ketdi, B kirdi.
@@ -495,7 +495,7 @@ void main() {
           customerId: 7,
           customerName: 'Clinic B',
         ),
-        tenant: 'men',
+        tenant: 'djolis',
       );
       final writesBefore = store.writes.length;
       final calls = _countNotifications(s);
@@ -509,7 +509,7 @@ void main() {
       expect(s.customerName, 'Clinic B');
       expect(store.writes.length, writesBefore);
       expect(await store.read(_kRefresh), 'rB');
-      expect(await store.read(_kTenant), 'men');
+      expect(await store.read(_kTenant), 'djolis');
       expect(calls(), 0);
     });
 
@@ -528,7 +528,7 @@ void main() {
     test('hammasini o\'chiradi', () async {
       final store = InMemorySecureStore();
       final s = Session(store: store);
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
       await s.clear();
 
       expect(s.isLoggedIn, isFalse);
@@ -542,9 +542,9 @@ void main() {
 
     test('clear dan keyin yangi login oldingi mijoz kimligini olib kirmaydi', () async {
       final s = Session(store: InMemorySecureStore());
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
       await s.clear();
-      await s.signIn(_refresh('a2', 'r2'), tenant: 'men');
+      await s.signIn(_refresh('a2', 'r2'), tenant: 'djolis');
 
       expect(s.customerId, isNull);
       expect(s.customerName, isNull);
@@ -552,7 +552,7 @@ void main() {
 
     test('kirilgan sessiyada tinglovchilarni xabardor qiladi', () async {
       final s = Session(store: InMemorySecureStore());
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
       final calls = _countNotifications(s);
 
       await s.clear();
@@ -570,7 +570,7 @@ void main() {
     test('o\'chirish yiqilsa ham xotira tozalanadi va ikkala kalitga urinadi', () async {
       final store = FaultySecureStore();
       final s = Session(store: store);
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
       store.failDeletes = true;
 
       await s.clear(); // tashlamasligi kerak
@@ -586,7 +586,7 @@ void main() {
     test('mos kelsa chiqaradi', () async {
       final store = FaultySecureStore();
       final s = Session(store: store);
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
 
       await s.clear(expectedRefreshToken: 'r1');
 
@@ -599,7 +599,7 @@ void main() {
       final store = FaultySecureStore();
       final s = Session(store: store);
 
-      await s.signIn(_login('aA', 'rA'), tenant: 'men');
+      await s.signIn(_login('aA', 'rA'), tenant: 'djolis');
       await s.clear(); // A chiqdi (serverda uning refresh tokeni bekor qilindi)
       await s.signIn(
         TokenResponse(
@@ -609,7 +609,7 @@ void main() {
           customerId: 7,
           customerName: 'Clinic B',
         ),
-        tenant: 'men',
+        tenant: 'djolis',
       );
       final deletesBefore = store.deleteAttempts.length;
       final calls = _countNotifications(s);
@@ -624,7 +624,7 @@ void main() {
       expect(s.customerName, 'Clinic B');
       expect(store.deleteAttempts.length, deletesBefore);
       expect(await store.read(_kRefresh), 'rB');
-      expect(await store.read(_kTenant), 'men');
+      expect(await store.read(_kTenant), 'djolis');
       expect(calls(), 0);
     });
 
@@ -640,7 +640,7 @@ void main() {
     test('expectedRefreshToken berilmasa foydalanuvchi chiqishi har doim tozalaydi', () async {
       final store = FaultySecureStore();
       final s = Session(store: store);
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
 
       await s.clear();
 
@@ -659,7 +659,7 @@ void main() {
       final s = Session(store: store);
       var last = s.epoch;
 
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
       expect(s.epoch, greaterThan(last));
       last = s.epoch;
 
@@ -667,7 +667,7 @@ void main() {
       expect(s.epoch, greaterThan(last));
 
       await store.write(_kRefresh, 'r9');
-      await store.write(_kTenant, 'men');
+      await store.write(_kTenant, 'djolis');
       last = s.epoch;
       await s.restore();
       expect(s.isLoggedIn, isTrue);
@@ -676,7 +676,7 @@ void main() {
 
     test('rotate oshirmaydi', () async {
       final s = Session(store: InMemorySecureStore());
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
       final before = s.epoch;
 
       await s.rotate(_refresh('a2', 'r2'), expectedRefreshToken: 'r1');
@@ -694,7 +694,7 @@ void main() {
       await s.clear(expectedRefreshToken: 'rX');
       expect(s.epoch, before);
 
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
       final signedIn = s.epoch;
       await s.clear(expectedRefreshToken: 'rX'); // mos kelmaydi
       expect(s.epoch, signedIn);
@@ -719,7 +719,7 @@ void main() {
 
     test('A so\'rovi ketgandan keyin B kirsa, A ning epochi eskirgan; faqat aylanish bo\'lsa — yo\'q', () async {
       final s = Session(store: InMemorySecureStore());
-      await s.signIn(_login('aA', 'rA'), tenant: 'men');
+      await s.signIn(_login('aA', 'rA'), tenant: 'djolis');
       final sentAt = s.epoch; // `_send` shuni eslab qoladi
 
       // Faqat token aylandi (boshqa so'rov refresh qildi): sessiya o'sha.
@@ -728,7 +728,7 @@ void main() {
 
       // A chiqdi, B kirdi: A ning so'rovi endi B ning ishonch yorlig'ida ketmasligi kerak.
       await s.clear();
-      await s.signIn(_login('aB', 'rB'), tenant: 'men');
+      await s.signIn(_login('aB', 'rB'), tenant: 'djolis');
       expect(s.epoch, isNot(sentAt), reason: 'qayta urinish rad etilishi kerak');
     });
   });
@@ -737,7 +737,7 @@ void main() {
     test('faqat refresh token va tenant yoziladi; access token hech qayerga tushmaydi', () async {
       final store = FaultySecureStore();
       final s = Session(store: store);
-      await s.signIn(_login('access-secret', 'r1'), tenant: 'men');
+      await s.signIn(_login('access-secret', 'r1'), tenant: 'djolis');
       await s.rotate(_refresh('access-secret-2', 'r2'), expectedRefreshToken: 'r1');
 
       expect(store.writes.map((w) => w.$1).toSet(), {_kRefresh, _kTenant});
@@ -749,7 +749,7 @@ void main() {
     test('clear ikkala kalitni o\'chiradi', () async {
       final store = FaultySecureStore();
       final s = Session(store: store);
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
       await s.clear();
 
       expect(store.deleteAttempts,
@@ -760,7 +760,7 @@ void main() {
   group('endedNotice (N15)', () {
     test('clear bilan beriladi va tinglovchi uni ko\'radi', () async {
       final s = Session(store: InMemorySecureStore());
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
       String? seen;
       s.addListener(() => seen = s.endedNotice);
 
@@ -772,9 +772,9 @@ void main() {
 
     test('ochiq chiqish eski matnni o\'chiradi', () async {
       final s = Session(store: InMemorySecureStore());
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
       await s.clear(expectedRefreshToken: 'r1', endedNotice: 'x');
-      await s.signIn(_login('a2', 'r2'), tenant: 'men');
+      await s.signIn(_login('a2', 'r2'), tenant: 'djolis');
       expect(s.endedNotice, isNull);
 
       await s.clear(expectedRefreshToken: 'r2', endedNotice: 'y');
@@ -784,7 +784,7 @@ void main() {
 
     test('boshqa sessiyaning clear i matn qoldirmaydi', () async {
       final s = Session(store: InMemorySecureStore());
-      await s.signIn(_login('a1', 'r1'), tenant: 'men');
+      await s.signIn(_login('a1', 'r1'), tenant: 'djolis');
 
       await s.clear(expectedRefreshToken: 'eski', endedNotice: 'x');
 

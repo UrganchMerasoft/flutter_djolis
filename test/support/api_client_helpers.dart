@@ -8,7 +8,7 @@ import 'package:flutter_djolis/models/token_response.dart';
 Future<Session> loggedInSession({
   String access = 'eski',
   String refresh = 'r1',
-  String tenant = 'men',
+  String tenant = 'djolis',
   SecureStore? store,
 }) async {
   final s = Session(store: store ?? InMemorySecureStore());
@@ -24,7 +24,7 @@ Future<Session> loggedInSession({
 }
 
 /// Sovuq start: faqat refresh token va tenant tiklangan, access token yo'q.
-Future<Session> coldStartSession({String refresh = 'r1', String tenant = 'men'}) async {
+Future<Session> coldStartSession({String refresh = 'r1', String tenant = 'djolis'}) async {
   final store = InMemorySecureStore();
   await store.write('eshop_refresh_token', refresh);
   await store.write('eshop_tenant', tenant);
