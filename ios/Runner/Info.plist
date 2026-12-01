@@ -34,6 +34,8 @@
         <string>The app uses your location while it is open and in use.</string>
         <key>NSLocationAlwaysUsageDescription</key>
         <string>The app requires access to your location even when it is running in the background.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>The camera is used to scan the QR code shown by a company employee so you can sign in without a password.</string>
         <key>NSPhotoLibraryUsageDescription</key>
         <string>Permission is required to select an image for commenting on the order</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
@@ -60,5 +62,26 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneClassName</key>
+					<string>UIWindowScene</string>
+					<key>UISceneConfigurationName</key>
+					<string>flutter</string>
+					<key>UISceneDelegateClassName</key>
+					<string>FlutterSceneDelegate</string>
+					<key>UISceneStoryboardFile</key>
+					<string>Main</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
 </dict>
 </plist>

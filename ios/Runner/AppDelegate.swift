@@ -10,7 +10,14 @@ import GoogleMaps
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
     GMSServices.provideAPIKey("AIzaSyA_6WfUTmQ1c9hPmnm3bRwvDkYjsfDd0lQ")
-    GeneratedPluginRegistrant.register(with: self)
+    // UIScene lifecycle: plugins are registered through this registrant.
+    pluginRegistrant = PluginRegistrant()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+}
+
+class PluginRegistrant: NSObject, FlutterPluginRegistrant {
+  func register(with registry: FlutterPluginRegistry) {
+    GeneratedPluginRegistrant.register(with: registry)
   }
 }
