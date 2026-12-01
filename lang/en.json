@@ -652,6 +652,7 @@
   "qr_login_unavailable": "Signing in with QR is not switched on yet.",
   "qr_login_rescan": "Scan again",
   "qr_login_camera_failed": "The camera did not open. Allow the app to use the camera.",
+  "qr_login_camera_failed_web": "The camera did not open. Allow the browser to use the camera (iPhone: Settings → Apps → Safari → Camera → Allow), then tap “Retry”.",
   "qr_login_failed": "Could not sign in. Please try again.",
   "clients_phone_country_code": "Enter the phone with the country code, for example +998 90 123 45 67.",
   "clients_phone_format": "Enter the phone as {example}."

@@ -631,6 +631,7 @@
   "qr_login_unavailable": "الدخول عبر QR غير مفعّل بعد.",
   "qr_login_rescan": "مسح مرة أخرى",
   "qr_login_camera_failed": "لم تفتح الكاميرا. اسمح للتطبيق باستخدام الكاميرا.",
+  "qr_login_camera_failed_web": "لم تفتح الكاميرا. اسمح للمتصفح باستخدام الكاميرا (iPhone: الإعدادات ← التطبيقات ← Safari ← الكاميرا ← السماح) ثم اضغط «إعادة المحاولة».",
   "qr_login_failed": "تعذّر الدخول. حاول مرة أخرى.",
   "clients_phone_country_code": "أدخل الهاتف مع رمز الدولة، مثل ‎+998 90 123 45 67‎.",
   "clients_phone_format": "أدخل الهاتف بالشكل {example}."

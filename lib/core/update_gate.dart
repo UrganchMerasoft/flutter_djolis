@@ -59,8 +59,13 @@ final UpdateGate updateGate = UpdateGate();
 /// `qr_djolis_appstore.jpg`)
 /// — ular testerlarga tarqatiladigan o'sha manzillar.
 String storeUrl({TargetPlatform? platform}) {
+  // Webda `Platform` ishlamaydi; brauzer qaysi OS da ekanini
+  // `defaultTargetPlatform` aytadi (iPhone Safari -> iOS).
   final ios = platform == null
-      ? Platform.isIOS || Platform.isMacOS
+      ? (kIsWeb
+          ? defaultTargetPlatform == TargetPlatform.iOS ||
+              defaultTargetPlatform == TargetPlatform.macOS
+          : Platform.isIOS || Platform.isMacOS)
       : platform == TargetPlatform.iOS || platform == TargetPlatform.macOS;
   return ios
       ? 'https://apps.apple.com/app/id6736938912'

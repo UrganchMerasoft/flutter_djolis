@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
@@ -750,12 +751,24 @@ class _EshopOrderDetailPageState extends State<EshopOrderDetailPage> {
         downloaded[invoiceId] = await widget.api.invoicePdf(invoiceId);
       }
 
-      final dir = await getTemporaryDirectory();
       final files = <XFile>[];
-      for (final entry in downloaded.entries) {
-        final file = File('${dir.path}/eshop_invoice_${entry.key}.pdf');
-        await file.writeAsBytes(entry.value);
-        files.add(XFile(file.path));
+      if (kIsWeb) {
+        // Brauzerda fayl tizimi yo'q: PDF xotiradan to'g'ridan-to'g'ri
+        // ulashiladi (iPhone Safari'da Web Share oynasi ochiladi).
+        for (final entry in downloaded.entries) {
+          files.add(XFile.fromData(
+            entry.value,
+            mimeType: 'application/pdf',
+            name: 'eshop_invoice_${entry.key}.pdf',
+          ));
+        }
+      } else {
+        final dir = await getTemporaryDirectory();
+        for (final entry in downloaded.entries) {
+          final file = File('${dir.path}/eshop_invoice_${entry.key}.pdf');
+          await file.writeAsBytes(entry.value);
+          files.add(XFile(file.path));
+        }
       }
 
       if (!mounted) return;
