@@ -278,4 +278,26 @@ void main() {
 
     expect(prefs.getInt('prefsSchemaVersion'), prefsSchemaVersion);
   });
+
+  test('djolis legacy mijoz rejimidagi qurilma tozalanadi', () async {
+    SharedPreferences.setMockInitialValues({
+      'mijozMode': true,
+      'mijoz_id': '17',
+      'token': 't',
+      'serverUrl': 'http://212.109.199.213:3143',
+      'cartList': '[{"id":1}]',
+      'djolisPayType': 'IYB',
+      'theme': 'dark',
+      'language': 'uz',
+    });
+    final prefs = await SharedPreferences.getInstance();
+    await migrateLegacyPrefs(prefs);
+    expect(
+      prefs.getKeys(),
+      containsAll(<String>['theme', 'language', 'prefsSchemaVersion']),
+    );
+    for (final k in ['mijozMode', 'mijoz_id', 'token', 'serverUrl', 'cartList', 'djolisPayType']) {
+      expect(prefs.containsKey(k), isFalse, reason: k);
+    }
+  });
 }
