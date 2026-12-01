@@ -2,16 +2,11 @@ import 'dart:io';
 
 import 'package:appmetrica_plugin/appmetrica_plugin.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:flutter_djolis/screens/account/login_page.dart';
-import 'package:flutter_djolis/screens/firebase_notifications/firebase_notification_page.dart';
-import 'package:flutter_djolis/screens/home/home.dart';
-import 'package:flutter_djolis/services/firebase_api.dart';
-import 'package:flutter_djolis/services/local_notification_service.dart';
+import 'package:flutter_djolis/screens/eshop/eshop_notifications_page.dart';
 import 'package:flutter_djolis/services/utils.dart';
 import 'package:flutter_djolis/wrapper.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -19,7 +14,13 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'app_localizations.dart';
+import 'core/app_version.dart';
+import 'core/eshop_runtime.dart';
 import 'core/mysettings.dart';
+import 'core/prefs_migration.dart';
+import 'core/update_gate.dart';
+import 'core/secure_store.dart';
+import 'core/session.dart';
 import 'firebase_options.dart';
 
 
@@ -54,10 +55,38 @@ Future<void> main() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await setInitialData();
 
+  final settings = MySettings(prefs);
+
+  // Eski `prefs` kalitlarini bir martalik tozalash: savat eski mahsulot
+  // id'lari bilan saqlangan va ular yangi ERP da boshqa narsani anglatadi.
+  await migrateLegacyPrefs(prefs);
+
+  // `/eshop` sessiyasi ilova ildizida bir marta tiklanadi: `Wrapper` endi
+  // eski `settings.token` ga emas, shunga qarab yo'naltiradi.
+  //
+  // Qurish yiqilsa ilova baribir ochiladi — login ekrani ko'rsatiladi va
+  // qayta urinish mumkin. Bu yerda `await` ni yutish ataylab: tarmoqsiz
+  // ishga tushish ilovani umuman ochilmay qoldirmasligi kerak.
+  Session? session;
+  try {
+    final eshop = await Eshop.instance(
+      languageCode: () => settings.locale.languageCode,
+    );
+    session = eshop.session;
+  } catch (e) {
+    debugPrint('eshop ishga tushmadi: $e');
+  }
+
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider<MySettings>(create: (_) => MySettings(prefs)),
+        ChangeNotifierProvider<MySettings>.value(value: settings),
+        // Yangilash to'sig'i: `ApiClient` uni so'rov yo'lidan yoqadi,
+        // `Wrapper` ildizda kuzatadi.
+        ChangeNotifierProvider<UpdateGate>.value(value: updateGate),
+        ChangeNotifierProvider<Session>.value(
+          value: session ?? Session(store: InMemorySecureStore()),
+        ),
       ],
       child: const MyApp(),
     ),
@@ -71,9 +100,9 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settings = Provider.of<MySettings>(context);
-    ThemeData themeDataLight = FlexThemeData.light(useMaterial3: false, scheme: FlexScheme.custom, colorScheme: const ColorScheme.light(primary: Color.fromRGBO(120, 46, 76, 1)), fontFamily: "Inter");
+    ThemeData themeDataLight = FlexThemeData.light(useMaterial3: false, scheme: FlexScheme.custom, colorScheme: const ColorScheme.light(primary: Colors.black), fontFamily: "Inter");
     // ThemeData themeDataLight = FlexThemeData.light(scheme: FlexScheme.custom, colorScheme: const ColorScheme.light(primary: Color.fromRGBO(215, 167, 57, 1)), fontFamily: "Inter");
-    ThemeData themeDataDark = FlexThemeData.dark(scheme: FlexScheme.custom, colorScheme: const ColorScheme.dark(brightness: Brightness.dark, primary: Color.fromRGBO(124, 46, 76, 1)), fontFamily: "Inter");
+    ThemeData themeDataDark = FlexThemeData.dark(scheme: FlexScheme.custom, colorScheme: const ColorScheme.dark(brightness: Brightness.dark, primary:  Colors.black), fontFamily: "Inter");
 
     ThemeData themeLight = themeDataLight.copyWith(textTheme: themeDataLight.textTheme.copyWith(
       displayLarge: themeDataLight.textTheme.displayLarge!.copyWith(letterSpacing: -0.2, fontFamily: "Inter"),
@@ -138,7 +167,7 @@ class MyApp extends StatelessWidget {
       home: const Wrapper(),
 
       routes: {
-        FirebaseNotificationPage.route: (context) => const FirebaseNotificationPage(),
+        EshopNotificationsPage.route: (context) => const EshopNotificationsPage(),
       },
     );
   }
@@ -149,14 +178,16 @@ Future<void> setInitialData() async {
   await Utils.getDeviceName();
   Utils.numFormatCurrent = Utils.numFormat0;
 
-  PackageInfo packageInfo = await PackageInfo.fromPlatform();
-  String version = packageInfo.version;
-  List<String> parts = version.split('.');
-  if (parts.length > 2) {
-    MySettings.intVersion = int.tryParse(parts[2].split('+')[0]) ?? 0;
-  }
-  MySettings.version = "${packageInfo.version}.${packageInfo.buildNumber}";
-  debugPrint("Int Version: ${MySettings.intVersion}");
+  final PackageInfo packageInfo = await PackageInfo.fromPlatform();
+  // Serverga ketadigan `X-App-Version` bilan **bir xil** ko'rinish: mijoz
+  // ekranda o'qigan raqam server logidagi bilan mos tushadi.
+  //
+  // Eski `intVersion` olib tashlandi. U versiyaning faqat **patch** qismini
+  // o'qirdi (`1.0.5` -> 5), shuning uchun `1.1.0` ga chiqilganda `0` bo'lib
+  // qolardi va eski `min_version` kill-switch'i ilovani o'zini o'zi bloklab
+  // qo'yardi. Yangi backendda versiya nazorati serverning `426` javobi
+  // orqali (§4), ya'ni bu mantiq umuman kerak emas.
+  MySettings.version = formatAppVersion(packageInfo.version, packageInfo.buildNumber);
 
   Permission.storage.shouldShowRequestRationale;
 }

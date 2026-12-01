@@ -207,10 +207,18 @@ class Utils {
   }
 
   static Future<String> getToken() async {
-    String fcmToken =  (await FirebaseMessaging.instance.getToken()) ?? "";
-    if (Platform.isIOS && fcmToken.isEmpty) {
-      fcmToken = (await FirebaseMessaging.instance.getAPNSToken()) ?? "";
+    try {
+      // On iOS getToken() throws until the APNS token has arrived, so ask for
+      // that first and give up quietly when it is not there (simulators never
+      // get one, and on a device it lands a moment after launch).
+      if (Platform.isIOS && (await FirebaseMessaging.instance.getAPNSToken()) == null) {
+        debugPrint("APNS token not available yet");
+        return "";
+      }
+      return (await FirebaseMessaging.instance.getToken()) ?? "";
+    } catch (e) {
+      debugPrint("FCM token error: $e");
+      return "";
     }
-    return fcmToken;
   }
 }

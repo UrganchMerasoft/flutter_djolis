@@ -27,8 +27,34 @@ class AppLocalizations {
     return true;
   }
 
+  /// Testlar uchun lug'atni to'g'ridan-to'g'ri qo'yish: o'rinbosar
+  /// mantig'ini sinash uchun haqiqiy tarjima fayli kerak emas.
+  @visibleForTesting
+  void debugSetStrings(Map<String, String> strings) {
+    _localizedStrings = Map.of(strings);
+  }
+
   String translate(String key) {
     return _localizedStrings[key]??"???";
+  }
+
+  /// O'rinbosarli tarjima: `{nom}` ko'rinishidagi joylar [params] dagi
+  /// qiymatlar bilan almashtiriladi.
+  ///
+  /// Nega kerak: "2 kor savatga qo'shildi" kabi matnlarda so'z tartibi
+  /// tilga qarab o'zgaradi. Agar bo'laklarni kodda ulasak (`translate(a) +
+  /// qty + translate(b)`), tarjimon tartibni o'zgartira olmaydi — rus va
+  /// arab tilida natija noto'g'ri chiqadi. O'rinbosar bilan butun jumla
+  /// tarjima faylida turadi va tartib o'sha yerda hal qilinadi.
+  ///
+  /// Topilmagan o'rinbosar **o'z joyida qoladi** (`{qty}`): jim bo'sh
+  /// satrga aylansa, xato sezilmay ketardi.
+  String translateWith(String key, Map<String, Object?> params) {
+    var text = translate(key);
+    params.forEach((name, value) {
+      text = text.replaceAll('{$name}', '${value ?? ''}');
+    });
+    return text;
   }
 }
 

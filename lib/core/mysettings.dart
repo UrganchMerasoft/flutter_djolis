@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_djolis/models/cart.dart';
 import 'package:flutter_djolis/models/vitrina.dart';
+
+import 'api_config.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/utils.dart';
@@ -15,8 +17,6 @@ class MySettings with ChangeNotifier {
   static const THEME_LIGHT = 2;
 
 
-  static int intVersion = 0;
-  static int syncVersion = 0;
   static String version = "";
   static String deviceType = "";
   static double userLatitude = 0;
@@ -37,11 +37,42 @@ class MySettings with ChangeNotifier {
   String mijozAddress = "";
   double mijozGpsLat = 0;
   double mijozGpsLng = 0;
-  int minVersion = 0;
   String clientPhone = "";
+
+  /// Yangi `/eshop` oqimida kirgan mijozning telefoni, kanonlashgan holda
+  /// (`normalizePhone`: faqat raqamlar va boshida `+`).
+  ///
+  /// `clientPhone` **ishlatilmaydi**: u eski backendniki va
+  /// `prefs_migration.dart` uni o'chiradi, ya'ni yangi oqimda hech qachon
+  /// to'lmaydi. Shuning uchun alohida kalit.
+  String eshopPhone = "";
   String clientName = "";
   String clientFio = "";
   String clientAddress = "";
+
+  /// Shu akkauntda online karta to'lovi **umuman ko'rsatilmaydi**.
+  ///
+  /// `+998977406675` — Q127 bo'yicha **haqiqiy mijoz**, lekin u demo /
+  /// ko'rsatuv uchun ishlatiladi. Alohida test mijozi yaratilmaguncha bu
+  /// akkaunt bilan haqiqiy to'lov qilinmasligi kerak, shuning uchun karta
+  /// yo'llari ekrandan olib tashlanadi: bosiladigan tugma bo'lmasa,
+  /// tasodifan pul yechilishi ham mumkin emas.
+  ///
+  /// Eski ilovada ham shu raqam uchun hard-code tekshiruv bor edi
+  /// (`send_ord_page.dart`: `visible: clientPhone != "+998977406675"`).
+  /// Migratsiyada u olib tashlangan edi (N9), egasining qarori bilan
+  /// qaytarildi.
+  ///
+  /// Server tomonda bunday qoida **yo'q** — bu faqat ekran darajasidagi
+  /// himoya.
+  bool get hidesCardPayment => isVipAccount;
+
+  /// Kirgan mijoz — o'sha VIP / demo akkauntmi.
+  ///
+  /// Nomi [hidesCardPayment] dan ajratilgan, chunki unga bog'liq ikkita
+  /// alohida qoida bor: to'lov yo'llari yashiriladi va «Ilovani ulashish»
+  /// da faqat shu qurilmaning do'koni ko'rsatiladi.
+  bool get isVipAccount => normalizePhone(eshopPhone) == '+998977406675';
 
   String firmInn = "";
   String firmName = "";
@@ -113,6 +144,7 @@ class MySettings with ChangeNotifier {
     language = prefs.getInt("language")??0;
     token = prefs.getString("token")??"";
     clientPhone = prefs.getString("clientPhone")??"";
+    eshopPhone = prefs.getString("eshopPhone")??"";
     curRate = prefs.getDouble("curRate")??1.0;
     clientId = prefs.getInt("clientId")??0;
     mijozId = prefs.getInt("mijoz_id")??0;
@@ -121,7 +153,6 @@ class MySettings with ChangeNotifier {
     mijozAddress = prefs.getString("mijoz_address")??"";
     mijozGpsLat = prefs.getDouble("mijoz_gps_lat")??0.0;
     mijozGpsLng = prefs.getDouble("mijoz_gps_lng")??0.0;
-    minVersion = prefs.getInt("minVersion")??0;
     clientName = prefs.getString("clientName")??"";
     clientFio = prefs.getString("clientFio")??"";
     djolisPayType = prefs.getString("djolisPayType")??"";
@@ -164,6 +195,7 @@ class MySettings with ChangeNotifier {
     await prefs.setInt("language", language);
     await prefs.setString("token", token);
     await prefs.setString("clientPhone", clientPhone);
+    await prefs.setString("eshopPhone", eshopPhone);
     await prefs.setDouble("curRate", curRate);
     await prefs.setInt("clientId", clientId);
     await prefs.setInt("mijoz_id", mijozId);
@@ -172,7 +204,6 @@ class MySettings with ChangeNotifier {
     await prefs.setString("mijoz_address", mijozAddress);
     await prefs.setDouble("mijoz_gps_lat", mijozGpsLat);
     await prefs.setDouble("mijoz_gps_lng", mijozGpsLng);
-    await prefs.setInt("minVersion", minVersion);
     await prefs.setString("clientName", clientName);
     await prefs.setString("clientFio", clientFio);
     await prefs.setString("djolisPayType", djolisPayType);
@@ -201,6 +232,7 @@ class MySettings with ChangeNotifier {
   logout() {
     mainDbId = 0;
     clientPhone = "";
+    eshopPhone = "";
     token = "";
     cartList.clear();
     saveAndNotify();
