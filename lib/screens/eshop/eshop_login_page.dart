@@ -284,17 +284,40 @@ class _EshopLoginPageState extends State<EshopLoginPage> {
     return Container(
       decoration: const BoxDecoration(
         image: DecorationImage(
-          image: AssetImage('assets/images/back_wallpaper.png'),
+          image: AssetImage('assets/images/splashscreen.jpg'),
           fit: BoxFit.fill,
         ),
       ),
       child: Scaffold(
         backgroundColor: Colors.transparent,
         resizeToAvoidBottomInset: true,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          actions: [
-            InkWell(
+        body: SafeArea(
+          child: Column(
+            children: [
+              Expanded(child: SingleChildScrollView(child: _body(settings))),
+              Text(
+                // To'liq versiya — serverga ketadigan `X-App-Version` bilan
+                // bir xil (legacy `intVersion.0.0` "41.0.0" chiqarardi).
+                'Version: ${MySettings.version}',
+                style: TextStyle(color: Colors.grey.shade400, fontSize: 12),
+              ),
+              const SizedBox(height: 10),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _body(MySettings settings) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(32, 24, 32, 32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 260),
+            child: InkWell(
               key: const ValueKey('eshop-login-lang'),
               onTap: () => _selectLang(settings),
               child: Row(
@@ -305,45 +328,11 @@ class _EshopLoginPageState extends State<EshopLoginPage> {
                     settings.getLangText(context),
                     style: const TextStyle(color: Colors.white),
                   ),
-                  const SizedBox(width: 12),
                 ],
               ),
             ),
-          ],
-        ),
-        body: SafeArea(
-          child: Column(
-            children: [
-              Expanded(child: SingleChildScrollView(child: _body())),
-              Text(
-                // To'liq versiya — serverga ketadigan `X-App-Version` bilan
-                // bir xil. Avval bu yerda faqat patch raqami chiqardi
-                // (`1.1.0` -> "0.0.0"), ya'ni qo'llab-quvvatlash bo'limi
-                // mijozdan noto'g'ri raqam eshitardi.
-                'Version: ${MySettings.version}',
-                // Devor qog'ozining pastki qismi och kulrang: `grey.400`
-                // unda deyarli ko'rinmasdi, qo'llab-quvvatlash so'raganda
-                // mijoz raqamni o'qiy olishi kerak.
-                style: TextStyle(
-                  color: Colors.grey.shade700,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const SizedBox(height: 10),
-            ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _body() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(32, 24, 32, 32),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
+          const SizedBox(height: 8),
           const Padding(
             padding: EdgeInsets.fromLTRB(0, 72, 0, 0),
             child: Image(
@@ -352,9 +341,8 @@ class _EshopLoginPageState extends State<EshopLoginPage> {
               width: 200,
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 30),
           _companyLine(),
-          const SizedBox(height: 14),
           _content(),
         ],
       ),
@@ -363,39 +351,46 @@ class _EshopLoginPageState extends State<EshopLoginPage> {
 
   /// Kompaniya nomi (yoki jimgina qayta urinish).
   Widget _companyLine() {
-    if (_updateRequired || _unknownTenant != null) return const SizedBox.shrink();
+    if (_updateRequired || _unknownTenant != null)
+      return const SizedBox.shrink();
 
     if (_companyLoading) {
-      return const SizedBox(
-        height: 20,
-        child: SpinKitCircle(color: Colors.white, size: 18),
+      return const Padding(
+        padding: EdgeInsets.only(bottom: 12),
+        child: SizedBox(
+          height: 20,
+          child: SpinKitCircle(color: Colors.white, size: 18),
+        ),
       );
     }
 
     if (_companyError != null) {
       // Server matni bu yerda ko'rsatilmaydi: kompaniya nomi yo'qligi
       // mijozning muammosi emas, u shunchaki kirishi kerak.
-      return Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            tr(context, 'login_company_failed'),
-            style: TextStyle(color: Colors.grey.shade300, fontSize: 12),
-          ),
-          TextButton(
-            key: const ValueKey('eshop-login-company-retry'),
-            onPressed: _loadCompany,
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            child: Text(
-              tr(context, 'gl_retry'),
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              tr(context, 'login_company_failed'),
               style: const TextStyle(color: Colors.white, fontSize: 12),
             ),
-          ),
-        ],
+            TextButton(
+              key: const ValueKey('eshop-login-company-retry'),
+              onPressed: _loadCompany,
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(
+                tr(context, 'gl_retry'),
+                style: const TextStyle(color: Colors.white, fontSize: 12),
+              ),
+            ),
+          ],
+        ),
       );
     }
 
@@ -519,15 +514,29 @@ class _EshopLoginPageState extends State<EshopLoginPage> {
   /// deb ko'rsatadi — himoya o'sha yerda.
   List<Widget> _qrLogin() {
     return [
-      const SizedBox(height: 12),
+      const SizedBox(height: 20),
       SizedBox(
         width: double.infinity,
-        height: 45,
+        height: 50,
         child: OutlinedButton.icon(
           key: const Key('login-qr'),
+          style: OutlinedButton.styleFrom(
+            backgroundColor: Colors.white.withValues(alpha: 0.2),
+            foregroundColor: Colors.white,
+            side: const BorderSide(color: Colors.white),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
           onPressed: _submitting ? null : _openQrLogin,
           icon: const Icon(Icons.qr_code_scanner_rounded),
-          label: Text(tr(context, 'qr_login_button')),
+          label: Text(
+            tr(context, 'qr_login_button'),
+            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+          ),
         ),
       ),
     ];
@@ -551,14 +560,14 @@ class _EshopLoginPageState extends State<EshopLoginPage> {
         _field(
           key: const ValueKey('eshop-login-phone'),
           controller: _phone,
-          label: tr(context, 'login_phone_label'),
+          label: tr(context, 'new_account_phone'),
           keyboardType: TextInputType.phone,
         ),
         const SizedBox(height: 20),
         _field(
           key: const ValueKey('eshop-login-password'),
           controller: _password,
-          label: tr(context, 'login_password'),
+          label: tr(context, 'new_account_password'),
           obscure: true,
           keyboardType: const TextInputType.numberWithOptions(
             signed: false,
@@ -567,35 +576,27 @@ class _EshopLoginPageState extends State<EshopLoginPage> {
         ),
         const SizedBox(height: 20),
         SizedBox(
-          // Kenglik berilmaganda tugma matn bo'yicha qisqarib, ekran
-          // o'rtasida kichkina bo'lib qolardi.
           width: double.infinity,
-          height: 54,
+          height: 50,
           child: ElevatedButton(
             key: const ValueKey('eshop-login-submit'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.white.withValues(alpha: 0.75),
-              foregroundColor: Theme.of(context).primaryColor,
-              elevation: 0,
-              // Bosilganda oqish yarqirash o'rniga yengil to'qlashish:
-              // yarim shaffof oq yuzada standart overlay ko'rinmaydi.
-              overlayColor: Theme.of(context).primaryColor,
-              shadowColor: Colors.transparent,
-              // To'liq yumaloq — katalogdagi qidiruv maydoni bilan bir xil
-              // shakl.
-              shape: const StadiumBorder(
-                side: BorderSide(width: 2, color: Colors.white),
+              backgroundColor: Colors.white.withValues(alpha: 0.2),
+              // Yuklanayotganda tugma o'chiriladi, lekin ko'rinishi o'sha.
+              disabledBackgroundColor: Colors.white.withValues(alpha: 0.2),
+              shape: RoundedRectangleBorder(
+                side: const BorderSide(color: Colors.white),
+                borderRadius: BorderRadius.circular(10),
               ),
             ),
             onPressed: _submitting ? null : _submit,
             child: _submitting
                 ? const SpinKitCircle(color: Colors.white, size: 25)
                 : Text(
-                    tr(context, 'login_submit'),
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: Theme.of(context).primaryColor,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.3,
+                    tr(context, 'new_account_send_sms'),
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
                         ),
                   ),
           ),
@@ -615,9 +616,9 @@ class _EshopLoginPageState extends State<EshopLoginPage> {
       key: const ValueKey('eshop-login-error'),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.35),
+        color: Colors.white.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
+        border: Border.all(color: Colors.white),
       ),
       child: Column(
         children: [
@@ -650,7 +651,8 @@ class _EshopLoginPageState extends State<EshopLoginPage> {
     );
   }
 
-  /// Maydonlar shakli eski ekrandan: oq ramka, yarim shaffof oq fon.
+  /// Maydonlar shakli legacy `login_page.dart` dan: oq matn va kursor, oq
+  /// ramka (radius 10), yarim shaffof oq fon.
   Widget _field({
     required Key key,
     required TextEditingController controller,
@@ -664,27 +666,26 @@ class _EshopLoginPageState extends State<EshopLoginPage> {
       controller: controller,
       obscureText: obscure,
       cursorColor: Colors.white,
-      style: const TextStyle(color: Colors.black),
+      style: const TextStyle(color: Colors.white),
       keyboardType: keyboardType,
       textInputAction: TextInputAction.done,
       decoration: InputDecoration(
-        fillColor: dark ? null : Colors.white.withValues(alpha: 0.5),
-        filled: !dark,
+        fillColor: dark ? null : Colors.white.withValues(alpha: 0.1),
         isDense: true,
         labelText: label,
-        labelStyle: TextStyle(color: Colors.grey.shade900),
+        labelStyle: const TextStyle(color: Colors.white),
         contentPadding: const EdgeInsets.fromLTRB(20, 20, 20, 15),
         focusColor: Colors.white,
         focusedBorder: OutlineInputBorder(
-          borderSide: const BorderSide(width: 2, color: Colors.white),
+          borderSide: const BorderSide(color: Colors.white),
           borderRadius: BorderRadius.circular(10),
         ),
         border: OutlineInputBorder(
-          borderSide: const BorderSide(width: 2, color: Colors.white),
+          borderSide: const BorderSide(color: Colors.white),
           borderRadius: BorderRadius.circular(10),
         ),
         enabledBorder: OutlineInputBorder(
-          borderSide: const BorderSide(width: 1.5, color: Colors.white),
+          borderSide: const BorderSide(color: Colors.white),
           borderRadius: BorderRadius.circular(10),
         ),
       ),

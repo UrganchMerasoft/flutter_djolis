@@ -564,6 +564,28 @@ void main() {
     );
   });
 
+  testWidgets('fon splashscreen.jpg, logo djolis_logo.png (legacy ko\'rinish)',
+      (tester) async {
+    await show(tester, (req) async => http.Response(_company, 200));
+    await tester.pumpAndSettle();
+
+    final names = <String>[];
+    for (final w in tester.widgetList<DecoratedBox>(find.byType(DecoratedBox))) {
+      final d = w.decoration;
+      if (d is BoxDecoration && d.image != null) {
+        final p = d.image!.image;
+        if (p is AssetImage) names.add(p.assetName);
+      }
+    }
+    for (final w in tester.widgetList<Image>(find.byType(Image))) {
+      final p = w.image;
+      if (p is AssetImage) names.add(p.assetName);
+    }
+    expect(names, contains('assets/images/splashscreen.jpg'));
+    expect(names, contains('assets/images/djolis_logo.png'));
+    expect(names, isNot(contains('assets/images/back_wallpaper.png')));
+  });
+
   group('QR orqali kirish (§4.1.2)', () {
     final qrButton = find.byKey(const ValueKey('login-qr'));
 
