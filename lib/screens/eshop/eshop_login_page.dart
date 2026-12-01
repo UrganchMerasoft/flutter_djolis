@@ -329,6 +329,9 @@ class _EshopLoginPageState extends State<EshopLoginPage> {
               key: const ValueKey('eshop-login-lang'),
               onTap: () => _selectLang(settings),
               child: Row(
+                // `min` bo'lmasa Row butun kenglikni oladi va belgi chapga
+                // suriladi (legacy'da o'ng yuqori burchakda).
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   const Icon(Icons.language, color: Colors.white),
                   const SizedBox(width: 5),

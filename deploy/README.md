@@ -11,11 +11,13 @@ Sizga ikkita fayl beriladi:
 - `cpuapp.djolis.com.conf` — nginx konfiguratsiyasi (serverdagi nginx 1.24 ga moslangan).
 
 > **Muhim:** konfiguratsiyadagi ikkita sozlamani tushirib qoldirmang —
-> **gzip** va **`Cache-Control: no-cache`**. `menapp.djolis.com` da ular yo'q:
-> u yerda `main.dart.js` (4 MB) siqilmasdan ketyapti va ilova birinchi
-> ochilishda ~25 soniya yuklanyapti, yangi versiyalar esa telefonlarga
-> kechikib yetadi. Pastdagi «Tekshirish» bo'limi ikkalasini tekshiradi;
-> `menapp.djolis.com` ga ham xuddi shu sozlamalarni qo'llang.
+> **gzip** va **`Cache-Control: no-cache`**. Busiz `main.dart.js` (4 MB)
+> siqilmasdan ketadi va birinchi ochilish sekinlashadi, yangi versiyalar esa
+> telefonlarga kechikib yetadi. Pastdagi «Tekshirish» bo'limi ikkalasini tekshiradi.
+>
+> Boshqa saytlar uchun: 2026-12-01 da `menapp.djolis.com` da ikkalasi ham
+> yo'q edi (`main.dart.js` 4 156 729 bayt siqilmasdan) — u yerga ham xuddi
+> shu sozlamalarni qo'llash tavsiya etiladi.
 
 ## Birinchi marta joylash
 
@@ -31,6 +33,8 @@ Sizga ikkita fayl beriladi:
    `index.html` to'g'ridan-to'g'ri `/var/www/cpuapp.djolis.com/index.html` da turishi kerak, ichki papkada emas.
 
 3. **SSL sertifikat.** Odatdagi usulingiz bilan oling, masalan certbot orqali. HTTPS majburiy: busiz QR orqali kirish (kamera) ishlamaydi. Sertifikat yo'li `/etc/letsencrypt/live/...` dan boshqacha bo'lsa, konfiguratsiyadagi `ssl_certificate` qatorlarini moslang.
+
+   Sertifikat nginx konfiguratsiyasidan **oldin** olinadi: 443 bloki sertifikat fayllariga ishora qiladi va ular bo'lmasa `nginx -t` xato beradi. Masalan: `certbot certonly --webroot -w /var/www/cpuapp.djolis.com -d cpuapp.djolis.com` (80-port boshqa sayt orqali ochiq bo'lsa), yoki 443 blokini vaqtincha izohga olib, sertifikatni olgandan keyin qaytaring.
 
 4. **nginx.** Konfiguratsiyani joylab, tekshiring va qayta yuklang:
 

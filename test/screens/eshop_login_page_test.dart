@@ -597,6 +597,18 @@ void main() {
     expect(names, isNot(contains('assets/images/back_wallpaper.png')));
   });
 
+  testWidgets('til belgisi o\'ng yuqori burchakda (legacy joylashuvi)',
+      (tester) async {
+    await show(tester, (req) async => http.Response(_company, 200));
+    await tester.pumpAndSettle();
+
+    final screenWidth = tester.view.physicalSize.width / tester.view.devicePixelRatio;
+    final lang = tester.getRect(find.byKey(const ValueKey('eshop-login-lang')));
+    // Faqat belgi va matn kengligida, ekranning o'ng yarmida.
+    expect(lang.width, lessThan(screenWidth / 2));
+    expect(lang.left, greaterThan(screenWidth / 2));
+  });
+
   group('QR orqali kirish (§4.1.2)', () {
     final qrButton = find.byKey(const ValueKey('login-qr'));
 
