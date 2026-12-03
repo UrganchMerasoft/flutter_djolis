@@ -570,5 +570,20 @@ void main() {
       // Barmoq izi bilmagan UUID qayta ishlatilmaydi.
       expect(store.beginOrder(fingerprint: 'x'), isNot('uuid-1'));
     });
+
+    test('discardPendingOrder: savat qoladi, o\'sha savat yangi UUID oladi'
+        ' (409 CUSTOMER_ON_SALES_HOLD, 2026-12-03)', () async {
+      final store = CartStore(prefs);
+      await store.addOrUpdate(pack(qty: 2));
+      final fingerprint = CartStore.fingerprintOf(lines: store.lines);
+      final first = store.beginOrder(fingerprint: fingerprint);
+
+      await store.discardPendingOrder();
+
+      expect(store.lineCount, 1);
+      expect(store.pendingOrderId, isNull);
+      expect(prefs.getString(CartStore.pendingOrderKey), isNull);
+      expect(store.beginOrder(fingerprint: fingerprint), isNot(first));
+    });
   });
 }

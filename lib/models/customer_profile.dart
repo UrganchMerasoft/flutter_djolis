@@ -37,6 +37,7 @@ class CustomerProfile {
     this.contractValidDate,
     this.warehouseId,
     this.warehouseName,
+    this.salesHold = false,
   });
 
   /// Mijoz id'si — login javobidagi `customerId` bilan bir xil.
@@ -79,6 +80,14 @@ class CustomerProfile {
   /// Ombor nomi; `null` bo'lsa profil kartasi chizilmaydi.
   final String? warehouseName;
 
+  /// Ofis mijozni «blok»ga qo'yganmi (2026-12-03, V1027): `true` — yangi
+  /// buyurtma qabul qilinmaydi (`409 CUSTOMER_ON_SALES_HOLD`), qolgan hamma
+  /// narsa (to'lov, qarz, tarix) avvalgidek ishlaydi.
+  ///
+  /// Deploydan oldingi server maydonni bermaydi — u holda `false`. Bu faqat
+  /// UI uchun ishora: haqiqat — buyurtmadagi `409`, u har doim ushlanadi.
+  final bool salesHold;
+
   /// Shartnoma qatori ko'rsatiladimi.
   ///
   /// Uchala maydon **birga** tekshiriladi, chunki ular birga keladi va birga
@@ -105,5 +114,8 @@ class CustomerProfile {
             parseServerDateTime(parseString(json['contractValidDate'])),
         warehouseId: parseIntField(json['warehouseId']),
         warehouseName: parseNonBlank(json['warehouseName']),
+        // Faqat aniq `true` blok hisoblanadi: yo'q, `null` yoki boshqa tur —
+        // `false` (eski server, hujjat bo'yicha).
+        salesHold: json['salesHold'] == true,
       );
 }

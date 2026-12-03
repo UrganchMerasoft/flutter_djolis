@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../api/auth_api.dart';
 import '../../api/dashboard_api.dart';
 import '../../core/api_config.dart';
 import '../../api/catalog_api.dart';
@@ -10,6 +13,7 @@ import '../../core/l10n.dart';
 import '../../core/catalog_store.dart';
 import '../../core/eshop_runtime.dart';
 import '../../core/mysettings.dart';
+import '../../core/sales_hold_store.dart';
 import '../../core/session.dart';
 import 'eshop_cart_page.dart';
 import 'eshop_catalog_page.dart';
@@ -53,7 +57,12 @@ import 'eshop_product_page.dart';
 /// ilovaning navigatsiyasini tanib bo'lmas qilib qo'ygan, shuning uchun
 /// qaytarildi.
 class EshopShell extends StatefulWidget {
-  const EshopShell({super.key, this.cartStore, this.catalogStore});
+  const EshopShell({
+    super.key,
+    this.cartStore,
+    this.catalogStore,
+    this.salesHoldStore,
+  });
 
   /// Testlar o'z savatini beradi; `null` bo'lsa [SharedPreferences] ustida
   /// quriladi va saqlangani o'qiladi.
@@ -63,6 +72,10 @@ class EshopShell extends StatefulWidget {
   /// bo'lsa katalog ekrani uni o'zi quradi.
   final CatalogStore? catalogStore;
 
+  /// «Blok» holati (2026-12-03). `null` bo'lsa shu yerda quriladi; testlar
+  /// o'zinikini beradi.
+  final SalesHoldStore? salesHoldStore;
+
   @override
   State<EshopShell> createState() => _EshopShellState();
 }
@@ -70,7 +83,7 @@ class EshopShell extends StatefulWidget {
 /// Pastki paneldagi bo'limlar — tartibi eski `home.dart` dagidek.
 enum _Tab { dashboard, catalog, cart, chat, profile }
 
-class _EshopShellState extends State<EshopShell> {
+class _EshopShellState extends State<EshopShell> with WidgetsBindingObserver {
   CartStore? _cart;
   bool _ownsCart = false;
 
@@ -79,6 +92,12 @@ class _EshopShellState extends State<EshopShell> {
   /// qursa, katalog ikki marta yuklanardi.
   CatalogStore? _catalog;
   bool _ownsCatalog = false;
+
+  /// Mijoz blokdami — asosiy ekran, savat va checkout shuni o'qiydi. Profil
+  /// ilova ochilganda va fondan qaytganda qayta o'qiladi: ofis blokni web'da
+  /// istalgan payt qo'yadi yoki oladi, push esa kelmaydi.
+  SalesHoldStore? _salesHold;
+  bool _ownsSalesHold = false;
 
   /// Eski ilova "Asosiy" bo'limida ochilardi (`_tabIndex = 0`).
   _Tab _tab = _Tab.dashboard;
@@ -110,7 +129,42 @@ class _EshopShellState extends State<EshopShell> {
       _bootstrapCatalog();
     }
 
+    final hold = widget.salesHoldStore;
+    if (hold != null) {
+      _salesHold = hold;
+      unawaited(hold.refresh());
+    } else {
+      _bootstrapSalesHold();
+    }
+    WidgetsBinding.instance.addObserver(this);
+
     _ensurePhone();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_salesHold?.refresh());
+    }
+  }
+
+  Future<void> _bootstrapSalesHold() async {
+    if (!mounted) return;
+    final settings = Provider.of<MySettings>(context, listen: false);
+    final eshop = await Eshop.instance(
+      languageCode: () => settings.locale.languageCode,
+    );
+    if (!mounted) return;
+    final store = SalesHoldStore(
+      loadProfile: DashboardApi(eshop.client).profile,
+      // Tenant sessiyadan olinadi (`ApiClient`).
+      loadCompany: AuthApi(eshop.client).company,
+    );
+    setState(() {
+      _salesHold = store;
+      _ownsSalesHold = true;
+    });
+    unawaited(store.refresh());
   }
 
   /// Kirgan mijozning telefonini bir marta to'ldiradi.
@@ -207,6 +261,8 @@ class _EshopShellState extends State<EshopShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    if (_ownsSalesHold) _salesHold?.dispose();
     _cart?.removeListener(_onCartChanged);
     if (_ownsCart) _cart?.dispose();
     if (_ownsCatalog) _catalog?.dispose();
@@ -241,6 +297,7 @@ class _EshopShellState extends State<EshopShell> {
       MaterialPageRoute<void>(
         builder: (_) => EshopCheckoutPage(
           cartStore: _cart,
+          salesHold: _salesHold,
           // Buyurtma berilgandan keyin savat bo'sh — checkout va savat
           // ekranlari yopilib, katalogga qaytiladi. Buyurtmani bekor qilish
           // yoki tahrirlash yo'li ataylab yo'q: serverda bunday endpoint
@@ -258,7 +315,7 @@ class _EshopShellState extends State<EshopShell> {
   Widget _page(_Tab tab) {
     switch (tab) {
       case _Tab.dashboard:
-        return const EshopDashboardPage();
+        return EshopDashboardPage(salesHold: _salesHold);
       case _Tab.catalog:
         // Katalog o'z `EshopScaffold` ini o'zi beradi: yuqori panelda
         // sarlavha emas, qidiruv maydoni turadi (eski ilovadagidek).
@@ -273,6 +330,7 @@ class _EshopShellState extends State<EshopShell> {
         return EshopCartPage(
           store: _cart,
           onCheckout: _openCheckout,
+          salesHold: _salesHold,
           // Savat keshbek foizini katalogdan o'qiydi — qator bilan birga
           // saqlamaydi, chunki foizga bugungi kampaniya ulushi kiradi.
           catalogStore: _catalog,

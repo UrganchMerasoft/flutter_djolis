@@ -15,6 +15,7 @@ import '../../core/eshop_runtime.dart';
 import '../../core/l10n.dart';
 import '../../core/mysettings.dart';
 import '../../core/parsing.dart';
+import '../../core/sales_hold_store.dart';
 import '../../models/cart_line.dart';
 import '../../models/cashback.dart';
 import '../../models/catalog_snapshot.dart';
@@ -22,6 +23,7 @@ import '../../models/credit_limit.dart';
 import '../../models/customer_location.dart';
 import '../../models/eshop_order.dart';
 import '../../models/product.dart';
+import 'eshop_sales_hold_banner.dart';
 import 'eshop_theme.dart';
 import '../../core/currency.dart';
 
@@ -51,6 +53,7 @@ class EshopCheckoutPage extends StatefulWidget {
     this.catalogStore,
     this.dashboardApi,
     this.onOrderPlaced,
+    this.salesHold,
   });
 
   /// Savat. `null` bo'lsa [SharedPreferences] ustida quriladi va yuklanadi;
@@ -72,6 +75,11 @@ class EshopCheckoutPage extends StatefulWidget {
   /// Navigatsiyani chaqiruvchi hal qiladi — ekranning o'zi Navigator bilan
   /// ishlamaydi.
   final void Function(BuildContext context, EshopOrder order)? onOrderPlaced;
+
+  /// «Blok» holati (2026-12-03). Blokda tepada banner chiqadi va yuborish
+  /// tugmasi o'chadi; `409 CUSTOMER_ON_SALES_HOLD` dan keyin holat darhol
+  /// yoqiladi va profil qayta o'qiladi. `null` bo'lsa faqat `409` ga qaraladi.
+  final SalesHoldStore? salesHold;
 
   @override
   State<EshopCheckoutPage> createState() => _EshopCheckoutPageState();
@@ -207,6 +215,21 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
   /// qayta yuboradi.
   String? _failure;
 
+  /// [_failure] ostida «Qayta yuborish» chiqadimi. `409 CUSTOMER_ON_SALES_HOLD`
+  /// da chiqmaydi: hujjat avtomatik ham, darhol ham qayta urinishni
+  /// taqiqlaydi — blokni faqat ofis oladi.
+  bool _failureRetryable = true;
+
+  /// Server `409 CUSTOMER_ON_SALES_HOLD` qaytardi. [EshopCheckoutPage.salesHold]
+  /// ulanmagan bo'lsa banner va tugma shunga qaraydi.
+  bool _heldByServer = false;
+
+  /// Yangi buyurtma hozir berib bo'lmaydi.
+  bool get _onHold {
+    final hold = widget.salesHold;
+    return hold == null ? _heldByServer : hold.onHold;
+  }
+
   /// Sana maydoni ostida ko'rsatiladigan xato.
   String? _dateError;
   String? _locationError;
@@ -230,6 +253,7 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
   @override
   void initState() {
     super.initState();
+    widget.salesHold?.addListener(_onChanged);
     _prepare();
   }
 
@@ -376,6 +400,7 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
 
   @override
   void dispose() {
+    widget.salesHold?.removeListener(_onChanged);
     _cart?.removeListener(_onChanged);
     _catalog?.removeListener(_onChanged);
     if (_ownsCart) _cart?.dispose();
@@ -569,6 +594,7 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
     setState(() {
       _sending = true;
       _failure = null;
+      _failureRetryable = true;
     });
 
     try {
@@ -615,6 +641,22 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
     // **`businessRule`, `errorCode` emas**: jonli serverda `errorCode` umumiy
     // `DOC_BUSINESS_VIOLATION` bo'lib keladi va aniq sabab faqat shu yerda.
     switch (e.businessRule) {
+      case 'CUSTOMER_ON_SALES_HOLD':
+        // Ofis yangi sotuvni to'xtatgan (2026-12-03). Savat **qoladi**,
+        // avtomatik qayta urinish yo'q. Rad etilgan urinish buyurtma
+        // yaratmagan, shuning uchun saqlangan UUID tashlanadi: blok olingach
+        // o'sha savat yangi `clientRequestId` bilan ketadi (§8.1).
+        //
+        // Matn ilovaniki: server xabari xodimlar ilovasi bilan umumiy va
+        // ofis tilida («mijoz blokda… realizatsiya»).
+        setState(() {
+          _heldByServer = true;
+          _failure = tr(context, 'checkout_err_sales_hold');
+          _failureRetryable = false;
+        });
+        unawaited(_cart?.discardPendingOrder());
+        // 409 — haqiqat: banner darhol chiqadi, profil fonda qayta o'qiladi.
+        unawaited(widget.salesHold?.markOnHold());
       case 'ESHOP_NO_PRICE':
         setState(() {
           _serverNoPrice = _noPriceIds(e);
@@ -943,6 +985,11 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               children: [
+                // Blok banneri eng tepada: mijoz formani to'ldirib o'tirmasin.
+                SalesHoldBanner(
+                  store: widget.salesHold,
+                  forceVisible: widget.salesHold == null && _heldByServer,
+                ),
                 if (catalog.error != null) ...[
                   _Notice(
                     icon: Icons.info_outline,
@@ -978,7 +1025,9 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
                     // forma o'zgarmagani uchun barmoq izi ham o'zgarmaydi
                     // (§19).
                     action: _sending ? null : _submit,
-                    actionLabel: tr(context, 'checkout_resend'),
+                    actionLabel: _failureRetryable
+                        ? tr(context, 'checkout_resend')
+                        : null,
                   ),
                 ],
               ],
@@ -987,7 +1036,11 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
           // `enforced && exceeded` — server har qanday buyurtmani rad etadi
           // (Q132), shuning uchun tugma ochiq qolmaydi: aks holda mijoz
           // formani to'ldirib, so'ng `409` ga urilardi.
-          _submitBar(blocked.isEmpty && !(_credit?.blocksCheckout ?? false)),
+          //
+          // Blokda (2026-12-03) ham shunday: server har buyurtmani rad etadi.
+          _submitBar(blocked.isEmpty &&
+              !(_credit?.blocksCheckout ?? false) &&
+              !_onHold),
         ],
       ),
     );

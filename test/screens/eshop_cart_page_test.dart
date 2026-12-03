@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_djolis/api/catalog_api.dart';
 import 'package:flutter_djolis/core/cart_store.dart';
 import 'package:flutter_djolis/core/catalog_store.dart';
+import 'package:flutter_djolis/core/sales_hold_store.dart';
+import 'package:flutter_djolis/models/company_info.dart';
+import 'package:flutter_djolis/models/customer_profile.dart';
 import 'package:flutter_djolis/models/cart_line.dart';
 import 'package:flutter_djolis/screens/eshop/eshop_cart_page.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -75,12 +78,14 @@ Future<void> pumpPage(
   CartStore store, {
   void Function(BuildContext context)? onCheckout,
   CatalogStore? catalogStore,
+  SalesHoldStore? salesHold,
 }) async {
   await tester.pumpWidget(localizedApp(
     home: EshopCartPage(
       store: store,
       onCheckout: onCheckout,
       catalogStore: catalogStore,
+      salesHold: salesHold,
     ),
   ));
   await tester.pumpAndSettle();
@@ -390,6 +395,43 @@ void main() {
 
     final button = tester.widget<ElevatedButton>(find.byType(ElevatedButton));
     expect(button.enabled, isFalse);
+  });
+
+  testWidgets('mijoz blokda: banner telefon bilan, tugma o\'chadi; blok olinsa'
+      ' qaytadi (2026-12-03)', (tester) async {
+    final store = await makeStore([packLine()]);
+    var held = true;
+    final hold = SalesHoldStore(
+      loadProfile: () async => CustomerProfile.fromJson(
+          {'id': 4410, 'debts': <Object>[], 'salesHold': held}),
+      loadCompany: () async =>
+          CompanyInfo.fromJson(const {'phone': '+998 71 200 00 00'}),
+    );
+    addTearDown(hold.dispose);
+    await hold.refresh();
+    await tester.pump();
+
+    await pumpPage(tester, store, onCheckout: (_) {}, salesHold: hold);
+
+    expect(find.byKey(const Key('sales-hold-banner')), findsOneWidget);
+    expect(find.text('Yangi buyurtmalar to\'xtatilgan'), findsOneWidget);
+    expect(find.text('+998 71 200 00 00'), findsOneWidget);
+    expect(
+      tester.widget<ElevatedButton>(find.byType(ElevatedButton)).enabled,
+      isFalse,
+    );
+    // Savat o'zi tahrirlanaveradi.
+    expect(store.lineCount, 1);
+
+    held = false;
+    await hold.refresh();
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('sales-hold-banner')), findsNothing);
+    expect(
+      tester.widget<ElevatedButton>(find.byType(ElevatedButton)).enabled,
+      isTrue,
+    );
   });
 
   group('keshbek foizi', () {

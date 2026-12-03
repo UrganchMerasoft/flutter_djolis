@@ -654,5 +654,8 @@
   "qr_login_camera_failed": "The camera did not open. Allow the app to use the camera.",
   "qr_login_failed": "Could not sign in. Please try again.",
   "clients_phone_country_code": "Enter the phone with the country code, for example +998 90 123 45 67.",
-  "clients_phone_format": "Enter the phone as {example}."
+  "clients_phone_format": "Enter the phone as {example}.",
+  "sales_hold_title": "New orders are paused",
+  "sales_hold_body": "Please contact your sales representative. Paying the debt and everything else work as before.",
+  "checkout_err_sales_hold": "New orders are paused for now. Your cart is saved — please contact your sales representative."
 }

@@ -386,6 +386,31 @@ void main() {
       expect(p.hasContract, isTrue);
     });
 
+    test('salesHold: true o\'qiladi, yo\'q yoki null bo\'lsa false (2026-12-03)',
+        () {
+      expect(
+        CustomerProfile.fromJson(_json('{"id":4410,"debts":[],"salesHold":true}'))
+            .salesHold,
+        isTrue,
+      );
+      expect(
+        CustomerProfile.fromJson(
+                _json('{"id":4410,"debts":[],"salesHold":false}'))
+            .salesHold,
+        isFalse,
+      );
+      // Deploydan oldingi server maydonni bermaydi.
+      expect(
+        CustomerProfile.fromJson(_json('{"id":4410,"debts":[]}')).salesHold,
+        isFalse,
+      );
+      expect(
+        CustomerProfile.fromJson(_json('{"id":4410,"debts":[],"salesHold":null}'))
+            .salesHold,
+        isFalse,
+      );
+    });
+
     test('shartnoma uchligi birga null: hasContract false', () {
       final p = CustomerProfile.fromJson(_json(
         '{"id":4410,"name":"Clinic A","debts":[],"contractNumber":null,'

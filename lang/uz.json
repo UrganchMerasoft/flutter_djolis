@@ -651,5 +651,8 @@
   "qr_login_camera_failed": "Kamera ochilmadi. Ilovaga kamera ruxsatini bering.",
   "qr_login_failed": "Kirib bo'lmadi. Qaytadan urinib ko'ring.",
   "clients_phone_country_code": "Telefonni mamlakat kodi bilan yozing, masalan +998 90 123 45 67.",
-  "clients_phone_format": "Telefonni {example} ko'rinishida kiriting."
+  "clients_phone_format": "Telefonni {example} ko'rinishida kiriting.",
+  "sales_hold_title": "Yangi buyurtmalar to'xtatilgan",
+  "sales_hold_body": "Iltimos, savdo vakilingiz bilan bog'laning. Qarzni to'lash va boshqa bo'limlar avvalgidek ishlaydi.",
+  "checkout_err_sales_hold": "Yangi buyurtmalar vaqtincha to'xtatilgan. Savat saqlandi — savdo vakilingiz bilan bog'laning."
 }

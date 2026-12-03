@@ -15,6 +15,7 @@ import '../../core/api_exception.dart';
 import '../../core/eshop_runtime.dart';
 import '../../core/l10n.dart';
 import '../../core/mysettings.dart';
+import '../../core/sales_hold_store.dart';
 import '../../models/cash_payment_qr.dart';
 import '../../models/consignment.dart';
 import '../../models/cashback.dart';
@@ -27,6 +28,7 @@ import 'eshop_card_payment_page.dart';
 import 'eshop_cash_qr_page.dart';
 import 'eshop_consignment_page.dart';
 import 'eshop_payment_page.dart';
+import 'eshop_sales_hold_banner.dart';
 import 'eshop_theme.dart';
 import '../../core/currency.dart';
 
@@ -105,6 +107,7 @@ class EshopDashboardPage extends StatefulWidget {
     this.onlinePaymentsApi,
     this.cashQrApi,
     this.consignmentApi,
+    this.salesHold,
   });
 
   /// Testlar o'z klientini beradi; `null` bo'lsa [Eshop.instance] ustida
@@ -136,6 +139,10 @@ class EshopDashboardPage extends StatefulWidget {
   /// Konsignatsiya (§23) — kelayotgan yetkazmani tasdiqlash. Bo'lim faqat
   /// `config.enabled` kelganda chiziladi.
   final ConsignmentApi? consignmentApi;
+
+  /// «Blok» holati (2026-12-03): blokda logotip ostida banner chiziladi.
+  /// `null` — banner yo'q.
+  final SalesHoldStore? salesHold;
 
   @override
   State<EshopDashboardPage> createState() => _EshopDashboardPageState();
@@ -295,6 +302,9 @@ class _EshopDashboardPageState extends State<EshopDashboardPage> {
   /// faqat pull-to-refresh spinnerini to'g'ri vaqtda yopish uchun kutiladi —
   /// unga xato chiqmaydi.
   Future<void> _loadAll() => Future.wait<void>([
+        // Pastga tortish blok holatini ham yangilaydi: ofis uni web'da
+        // istalgan payt oladi va push kelmaydi.
+        if (widget.salesHold != null) widget.salesHold!.refresh(),
         _loadDebt(),
         _loadCreditLimit(),
         _loadCashback(),
@@ -415,6 +425,11 @@ class _EshopDashboardPageState extends State<EshopDashboardPage> {
             child: Image.asset('assets/images/djolis_logo.png', width: 95),
           ),
           const SizedBox(height: 15),
+          // «Yangi buyurtmalar to'xtatilgan» (2026-12-03) — eski ekranda
+          // bunday element yo'q edi; egasining qarori: hujjat aytganidek
+          // asosiy ekranda, eng ko'rinadigan joyda. Qarz to'lash qatori
+          // o'zgarmaydi — blokdan chiqishning odatiy yo'li aynan shu.
+          SalesHoldBanner(store: widget.salesHold),
           // Kampaniya banneri eski ekranda yangiliklar karuseli turgan joyda.
           _campaignBanner(),
           // Tartib eski dashboarddagidek: **keshbek → qarz → kredit limiti**

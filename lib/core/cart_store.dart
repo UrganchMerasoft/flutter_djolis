@@ -295,6 +295,21 @@ class CartStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Buyurtma **yaratilmagani aniq** bo'lgan rad javobidan keyin (masalan
+  /// `409 CUSTOMER_ON_SALES_HOLD`): savat qoladi, saqlangan UUID esa
+  /// tashlanadi, shunda keyingi urinish (blok olingach) yangi
+  /// `clientRequestId` bilan ketadi (§8.1, 2026-12-03 yangilanishi).
+  ///
+  /// Javobi yo'qolgan so'rovdan keyin **chaqirilmaydi**: u holda o'sha UUID
+  /// qayta yuborilishi shart (§11, §19).
+  Future<void> discardPendingOrder() async {
+    if (_pendingOrderId == null) return;
+    _pendingOrderId = null;
+    _pendingFingerprint = null;
+    await _persistPendingOrder();
+    notifyListeners();
+  }
+
   Future<void> _persistLines() async {
     await _prefs.setString(
       cartKey,

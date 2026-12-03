@@ -8,7 +8,9 @@ import '../../core/api_config.dart';
 import '../../core/cart_store.dart';
 import '../../core/catalog_store.dart';
 import '../../core/l10n.dart';
+import '../../core/sales_hold_store.dart';
 import '../../models/cart_line.dart';
+import 'eshop_sales_hold_banner.dart';
 import 'eshop_theme.dart';
 import '../../core/currency.dart';
 
@@ -26,6 +28,7 @@ class EshopCartPage extends StatefulWidget {
     this.store,
     this.onCheckout,
     this.catalogStore,
+    this.salesHold,
   });
 
   /// Testlar o'z store'ini beradi; `null` bo'lsa [SharedPreferences] ustida
@@ -48,6 +51,11 @@ class EshopCartPage extends StatefulWidget {
   /// taxminiy son ko'rsatishdan ko'rsatmaslik yaxshiroq.
   final CatalogStore? catalogStore;
 
+  /// «Blok» holati (2026-12-03): blokda qatorlar ustida banner chiziladi va
+  /// "Buyurtma berish" o'chadi. Savat o'zi tahrirlanaveradi — blok olingach
+  /// o'sha savat darhol yuboriladi.
+  final SalesHoldStore? salesHold;
+
   @override
   State<EshopCartPage> createState() => _EshopCartPageState();
 }
@@ -62,6 +70,7 @@ class _EshopCartPageState extends State<EshopCartPage> {
   @override
   void initState() {
     super.initState();
+    widget.salesHold?.addListener(_onStoreChanged);
     final injected = widget.store;
     if (injected != null) {
       _attach(injected, owns: false);
@@ -86,12 +95,22 @@ class _EshopCartPageState extends State<EshopCartPage> {
     if (mounted) setState(() {});
   }
 
+  @override
+  void didUpdateWidget(EshopCartPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.salesHold != widget.salesHold) {
+      oldWidget.salesHold?.removeListener(_onStoreChanged);
+      widget.salesHold?.addListener(_onStoreChanged);
+    }
+  }
+
   void _onStoreChanged() {
     if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    widget.salesHold?.removeListener(_onStoreChanged);
     final store = _store;
     if (store != null) {
       store.removeListener(_onStoreChanged);
@@ -119,7 +138,8 @@ class _EshopCartPageState extends State<EshopCartPage> {
               lineCount: store.lineCount,
               total: store.total,
               currencyId: store.currencyId,
-              onCheckout: widget.onCheckout == null
+              onCheckout: widget.onCheckout == null ||
+                      (widget.salesHold?.onHold ?? false)
                   ? null
                   : () => widget.onCheckout!(context),
             ),
@@ -128,10 +148,16 @@ class _EshopCartPageState extends State<EshopCartPage> {
 
   Widget _lines(CartStore store) {
     final lines = store.lines;
+    // Banner ro'yxatning birinchi elementi — qatorlar bilan birga suriladi.
+    final banner = widget.salesHold?.onHold ?? false;
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-      itemCount: lines.length,
+      itemCount: lines.length + (banner ? 1 : 0),
       itemBuilder: (context, index) {
+        if (banner) {
+          if (index == 0) return SalesHoldBanner(store: widget.salesHold);
+          index -= 1;
+        }
         final line = lines[index];
         return Padding(
           padding: const EdgeInsets.only(bottom: 12),

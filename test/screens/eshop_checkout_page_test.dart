@@ -8,6 +8,8 @@ import 'package:flutter_djolis/api/orders_api.dart';
 import 'package:flutter_djolis/core/api_client.dart';
 import 'package:flutter_djolis/core/cart_store.dart';
 import 'package:flutter_djolis/core/catalog_store.dart';
+import 'package:flutter_djolis/core/sales_hold_store.dart';
+import 'package:flutter_djolis/models/customer_profile.dart';
 import 'package:flutter_djolis/models/cart_line.dart';
 import 'package:flutter_djolis/models/eshop_order.dart';
 import 'package:flutter_djolis/screens/eshop/eshop_checkout_page.dart';
@@ -191,6 +193,7 @@ Future<Harness> pumpCheckout(
   required MockClientHandler handler,
   List<CartLine> lines = const [],
   CartStore? cart,
+  SalesHoldStore? salesHold,
 }) async {
   // Uzun viewport: forma to'liq sig'adi va testlar scroll bilan ovora
   // bo'lmaydi.
@@ -210,6 +213,7 @@ Future<Harness> pumpCheckout(
       catalogStore: catalog,
       dashboardApi: DashboardApi(client),
       onOrderPlaced: (_, order) => placed.add(order),
+      salesHold: salesHold,
     ),
   ));
   await tester.pumpAndSettle();
@@ -1336,6 +1340,102 @@ void main() {
       );
       // Tanlov bekor qilindi: hech bir usul belgilanmagan.
       expect(find.byIcon(Icons.check_circle), findsNothing);
+    });
+  });
+
+  group('mijoz blokda (409 CUSTOMER_ON_SALES_HOLD, 2026-12-03)', () {
+    http.Response hold(int _) => _problem(
+          409,
+          'CUSTOMER_ON_SALES_HOLD',
+          'Yangi sotuv vaqtincha to\'xtatilgan (mijoz blokda)',
+          const {'customerId': 4410},
+        );
+
+    testWidgets('ilova matni, savat qoladi, qayta yuborish yo\'q, UUID tashlanadi',
+        (tester) async {
+      final bodies = <Map<String, dynamic>>[];
+      final harness = await pumpCheckout(
+        tester,
+        handler: backend(orderBodies: bodies, onOrder: hold),
+        lines: [_baseLine],
+      );
+
+      await chooseDelivery(tester);
+      await tapSubmit(tester);
+
+      expect(bodies, hasLength(1));
+      // Server matni (ofis tilida) emas, ilovaniki.
+      expect(find.textContaining('mijoz blokda'), findsNothing);
+      expect(
+        find.text('Yangi buyurtmalar vaqtincha to\'xtatilgan. Savat saqlandi'
+            ' — savdo vakilingiz bilan bog\'laning.'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('sales-hold-banner')), findsOneWidget);
+      expect(find.text('Qayta yuborish'), findsNothing);
+      // Yuborish tugmasi o'chdi.
+      expect(
+        tester.widget<ElevatedButton>(_submitButton).onPressed,
+        isNull,
+      );
+      expect(harness.cart.lineCount, 1);
+      expect(harness.orders, isEmpty);
+      expect(harness.cart.pendingOrderId, isNull,
+          reason: 'blok olingach o\'sha savat yangi clientRequestId bilan'
+              ' ketishi kerak (§8.1)');
+    });
+
+    testWidgets('holat ulangan bo\'lsa: darhol blok, profil qayta o\'qiladi',
+        (tester) async {
+      var profileReads = 0;
+      final store = SalesHoldStore(loadProfile: () async {
+        profileReads++;
+        return CustomerProfile.fromJson(
+            const {'id': 4410, 'debts': <Object>[], 'salesHold': true});
+      });
+      addTearDown(store.dispose);
+
+      await pumpCheckout(
+        tester,
+        handler: backend(onOrder: hold),
+        lines: [_baseLine],
+        salesHold: store,
+      );
+      expect(find.byKey(const Key('sales-hold-banner')), findsNothing);
+
+      await chooseDelivery(tester);
+      await tapSubmit(tester);
+
+      expect(store.onHold, isTrue);
+      expect(profileReads, 1);
+      expect(find.byKey(const Key('sales-hold-banner')), findsOneWidget);
+      expect(
+        tester.widget<ElevatedButton>(_submitButton).onPressed,
+        isNull,
+      );
+    });
+
+    testWidgets('profil blok desa forma ochiladi, lekin yuborib bo\'lmaydi',
+        (tester) async {
+      final store = SalesHoldStore(
+        loadProfile: () async => CustomerProfile.fromJson(
+            const {'id': 4410, 'debts': <Object>[], 'salesHold': true}),
+      );
+      addTearDown(store.dispose);
+      await store.refresh();
+
+      await pumpCheckout(
+        tester,
+        handler: backend(),
+        lines: [_baseLine],
+        salesHold: store,
+      );
+
+      expect(find.byKey(const Key('sales-hold-banner')), findsOneWidget);
+      expect(
+        tester.widget<ElevatedButton>(_submitButton).onPressed,
+        isNull,
+      );
     });
   });
 }
