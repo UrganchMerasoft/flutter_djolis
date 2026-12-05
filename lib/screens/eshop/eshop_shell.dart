@@ -28,6 +28,7 @@ import 'eshop_dashboard_page.dart';
 import 'eshop_notifications_page.dart';
 import 'eshop_orders_page.dart';
 import 'eshop_profile_page.dart';
+import 'eshop_promotion_page.dart';
 import 'eshop_promotions_page.dart';
 import 'eshop_product_page.dart';
 
@@ -326,6 +327,25 @@ class _EshopShellState extends State<EshopShell> with WidgetsBindingObserver {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
   }
 
+  /// Aksiya kartochkasi. Savat va hisobchi tayyor bo'lmasa (ular birga
+  /// quriladi) hech narsa ochilmaydi.
+  void _openPromotion(BuildContext context, int id) {
+    final store = _promotionsStore;
+    final cart = _cart;
+    final controller = _promotions;
+    if (store == null || cart == null || controller == null) return;
+    _push(
+      context,
+      EshopPromotionPage(
+        promotionId: id,
+        store: store,
+        cart: cart,
+        controller: controller,
+        onCheckout: _openCheckout,
+      ),
+    );
+  }
+
   void _openCheckout(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -393,8 +413,7 @@ class _EshopShellState extends State<EshopShell> with WidgetsBindingObserver {
                     ctx,
                     EshopPromotionsPage(
                       store: _promotionsStore!,
-                      // Aksiya kartochkasi keyingi vazifada ochiladi.
-                      onOpen: (context, id) {},
+                      onOpen: _openPromotion,
                     ),
                   ),
         );
