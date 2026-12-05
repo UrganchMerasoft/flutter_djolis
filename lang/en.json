@@ -703,5 +703,9 @@
   "promo_wd_4": "Thu",
   "promo_wd_5": "Fri",
   "promo_wd_6": "Sat",
-  "promo_wd_7": "Sun"
+  "promo_wd_7": "Sun",
+  "promo_no_gift": "You have not chosen a gift",
+  "promo_choose": "Choose",
+  "promo_without_gift": "Without a gift",
+  "promo_order_changes": "Promotion changes"
 }

@@ -15,6 +15,8 @@ import '../../core/eshop_runtime.dart';
 import '../../core/l10n.dart';
 import '../../core/mysettings.dart';
 import '../../core/parsing.dart';
+import '../../core/promotion_cart_controller.dart';
+import '../../core/promotions_store.dart';
 import '../../core/sales_hold_store.dart';
 import '../../models/cart_line.dart';
 import '../../models/cashback.dart';
@@ -23,6 +25,9 @@ import '../../models/credit_limit.dart';
 import '../../models/customer_location.dart';
 import '../../models/eshop_order.dart';
 import '../../models/product.dart';
+import '../../models/promotion_evaluation.dart';
+import 'eshop_free_label.dart';
+import 'eshop_gift_picker.dart';
 import 'eshop_sales_hold_banner.dart';
 import 'eshop_theme.dart';
 import '../../core/currency.dart';
@@ -54,6 +59,8 @@ class EshopCheckoutPage extends StatefulWidget {
     this.dashboardApi,
     this.onOrderPlaced,
     this.salesHold,
+    this.promotions,
+    this.promotionsStore,
   });
 
   /// Savat. `null` bo'lsa [SharedPreferences] ustida quriladi va yuklanadi;
@@ -80,6 +87,13 @@ class EshopCheckoutPage extends StatefulWidget {
   /// tugmasi o'chadi; `409 CUSTOMER_ON_SALES_HOLD` dan keyin holat darhol
   /// yoqiladi va profil qayta o'qiladi. `null` bo'lsa faqat `409` ga qaraladi.
   final SalesHoldStore? salesHold;
+
+  /// Savatdagi aksiya hisobi (savat ekranidagi o'sha hisobchi). `null` yoki
+  /// eski server (`unsupported`) bo'lsa ekran avvalgidek.
+  final PromotionCartController? promotions;
+
+  /// Sovg'a tanlash oynasi va buyurtmadan keyin ro'yxatni yangilash uchun.
+  final PromotionsStore? promotionsStore;
 
   @override
   State<EshopCheckoutPage> createState() => _EshopCheckoutPageState();
@@ -254,6 +268,10 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
   void initState() {
     super.initState();
     widget.salesHold?.addListener(_onChanged);
+    // Hisob checkout ochiq turganda ham yangi bo'lishi kerak: jami, keshbek
+    // tekshiruvi va sovg'a ogohlantirishi shunga qaraydi.
+    widget.promotions?.addListener(_onChanged);
+    widget.promotions?.activate();
     _prepare();
   }
 
@@ -401,6 +419,8 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
   @override
   void dispose() {
     widget.salesHold?.removeListener(_onChanged);
+    widget.promotions?.removeListener(_onChanged);
+    widget.promotions?.deactivate();
     _cart?.removeListener(_onChanged);
     _catalog?.removeListener(_onChanged);
     if (_ownsCart) _cart?.dispose();
@@ -440,11 +460,17 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
     final blocked = <_BlockedLine>[];
     for (final line in _cart!.lines) {
       final product = index[line.productId];
+      // Narx belgisi faqat pullik qatorga: narxsiz tovar ham sovg'a bo'la
+      // oladi. [_serverNoPrice] esa `productId` bo'yicha, ya'ni o'sha
+      // tovarning sovg'a qatoriga ham tushib qolardi.
+      final paid = !line.isGift;
       if (product == null) {
-        if (!partialCatalog) blocked.add(_BlockedLine(line, _LineIssue.missing));
-      } else if (product.unitPrice == null) {
+        if (!partialCatalog) {
+          blocked.add(_BlockedLine(line, _LineIssue.missing));
+        }
+      } else if (paid && product.unitPrice == null) {
         blocked.add(_BlockedLine(line, _LineIssue.noPrice));
-      } else if (_serverNoPrice.contains(line.productId)) {
+      } else if (paid && _serverNoPrice.contains(line.productId)) {
         blocked.add(_BlockedLine(line, _LineIssue.serverNoPrice));
       } else if (_serverUnitIssues[(line.productId, line.uomId)]
           case final issue?) {
@@ -458,6 +484,8 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
   List<_PriceChange> _priceChanges(Map<int, Product> index) {
     final changes = <_PriceChange>[];
     for (final line in _cart!.lines) {
+      // Sovg'a bepul: uning narxi o'zgargani mijozga hech narsa demaydi.
+      if (line.isGift) continue;
       final price = index[line.productId]?.unitPrice;
       if (price == null || price == line.unitPrice) continue;
       changes.add(_PriceChange(line, price));
@@ -520,15 +548,46 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
   /// serverniki — u `409 ESHOP_CASHBACK_NOT_ENOUGH` bilan o'z raqamlarini
   /// qaytaradi. O'z kursimizni o'ylab topib "yetmaydi" deyish pul qoidasini
   /// ilovada yozish bo'lardi.
+  ///
+  /// Aksiya hisobi bor serverda solishtiriladigan summa — aksiyadan keyingi
+  /// `totalAmount`, va faqat u **joriy** savatniki bo'lsa ([_freshPromotion]).
+  /// Boshqa holatda (hisob kelmagan, yiqilgan, eskirgan) tekshiruv yo'q:
+  /// yalpi summa aksiyadan katta bo'lishi mumkin va mijoz bekorga to'xtardi —
+  /// server `409 ESHOP_CASHBACK_NOT_ENOUGH` bilan o'zi aytadi (javoblar §9).
+  /// Eski serverda (`unsupported`) — avvalgidek savat summasi bilan.
   bool get _cashbackTooLow {
     final wallet = _wallet;
     final cart = _cart;
     if (wallet == null || cart == null) return false;
     if (!wallet.hasAvailable) return false;
-    final currency = cart.currencyId;
+    var amount = cart.total;
+    var currency = cart.currencyId;
+    final promo = widget.promotions;
+    if (promo != null && promo.status != PromotionCartStatus.unsupported) {
+      final fresh = _freshPromotion;
+      if (fresh == null) return false;
+      amount = fresh.totalAmount!;
+      currency = fresh.currencyId;
+    }
     if (currency == null || wallet.currencyId != currency) return false;
-    return wallet.available! < cart.total;
+    return wallet.available! < amount;
   }
+
+  /// Joriy savatning server hisobi — savat ekranidagi qoida: faqat
+  /// `isFresh` va `totalAmount` bor bo'lsa. Yiqilgan yoki rad etilgan holat
+  /// oxirgi natijani saqlab turadi, u esa boshqa savatniki bo'lishi mumkin.
+  PromotionEvaluation? get _freshPromotion {
+    final promo = widget.promotions;
+    if (promo == null || !promo.isFresh) return null;
+    final result = promo.result;
+    return result?.totalAmount == null ? null : result;
+  }
+
+  /// `evaluate` yiqildi (javoblar §9): summa «≈» bilan, aksiya buyurtmada
+  /// hisoblanadi.
+  bool get _promotionApproximate =>
+      _freshPromotion == null &&
+      widget.promotions?.status == PromotionCartStatus.failed;
 
   bool _validate() {
     String? locationError;
@@ -564,6 +623,8 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
     final cart = _cart!;
     final api = _api!;
     if (!_validate()) return;
+    if (!await _confirmGiftChoice()) return;
+    if (!mounted) return;
     final method = _method!;
 
     final locationId = _effectiveLocationId;
@@ -616,11 +677,17 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
         notes: notes,
         creditUntilDate: creditUntilDate,
         paymentNotes: paymentNotes,
+        // Faqat aksiya kartochkasidan boshlangan savatda (§9.5).
+        promotionId: cart.promotionId,
       );
       // Bu yergacha yetgan javob `201` yoki `200 Idempotent-Replayed` —
       // ikkisi ham muvaffaqiyat (§11), shuning uchun statusga qarab
       // shoxlanmaymiz.
       await cart.completeOrder();
+      // Buyurtma aksiyani ishlatdi — ro'yxatdagi `timesLeft` endi boshqa.
+      if (order.promotions.isNotEmpty) {
+        unawaited(widget.promotionsStore?.load(force: true));
+      }
       if (!mounted) return;
       setState(() => _sending = false);
       await _showSuccess(order);
@@ -637,7 +704,68 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
     }
   }
 
+  /// Mijoz tanlashi kerak bo'lgan sovg'a qolganmi (javoblar §5). `true` —
+  /// yuborish davom etadi.
+  ///
+  /// Ogohlantirish, to'siq emas: «Без подарка» bilan buyurtma ketadi (sovg'a
+  /// yo'qoladi, aksiya limiti baribir sanaladi). «Выбрать» tanlash oynasini
+  /// ochadi va yuborish to'xtaydi — savat o'zgaradi, mijoz uni ko'rib qayta
+  /// bosadi. Faqat joriy savatning hisobiga qaraladi (`isFresh`).
+  Future<bool> _confirmGiftChoice() async {
+    final promo = widget.promotions;
+    final result = promo != null && promo.isFresh ? promo.result : null;
+    final due = result?.gifts.where((g) => g.needsChoice).firstOrNull;
+    if (due == null) return true;
+
+    final withoutGift = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(tr(dialogContext, 'promo_no_gift')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(tr(dialogContext, 'promo_choose')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(tr(dialogContext, 'promo_without_gift')),
+          ),
+        ],
+      ),
+    );
+    if (withoutGift == true) return true;
+    final store = widget.promotionsStore;
+    final cart = _cart;
+    if (withoutGift == false && store != null && cart != null && mounted) {
+      // Picker'ning o'sha chaqiruvi savat ekranidagidek: miqdor = savatdagi
+      // shu aksiya sovg'alari + `qtyDue`.
+      await showGiftPicker(context, due: due, promotions: store, cart: cart);
+    }
+    return false;
+  }
+
+  /// `409 ESHOP_PROMOTION_ENDED` / `ESHOP_PROMOTION_NOT_FOR_CUSTOMER`:
+  /// aksiya endi yo'q (Review Focus 5).
+  ///
+  /// `promotionId` va shu aksiyaning sovg'a qatorlari olib tashlanadi, pullik
+  /// qatorlar qoladi. Buyurtma yaratilmagan, shuning uchun saqlangan UUID
+  /// tashlanadi — keyingi yuborish **yangi** `clientRequestId` oladi (savat
+  /// o'zgargani uchun barmoq izi ham baribir boshqa). «Qayta yuborish»
+  /// taklif qilinmaydi: savat o'zgardi, mijoz uni ko'rib o'zi yuboradi.
+  Future<void> _dropEndedPromotion(ApiException e) async {
+    final cart = _cart!;
+    final id = parseIntField(e.extra['promotionId']) ?? cart.promotionId;
+    setState(() {
+      _failure = e.message;
+      _failureRetryable = false;
+    });
+    if (id != null) await cart.dropPromotion(id);
+    await cart.discardPendingOrder();
+    if (id != null) widget.promotionsStore?.forget(id);
+  }
+
   Future<void> _handleFailure(ApiException e) async {
+    if (e.isPromotionGone) return _dropEndedPromotion(e);
     // **`businessRule`, `errorCode` emas**: jonli serverda `errorCode` umumiy
     // `DOC_BUSINESS_VIOLATION` bo'lib keladi va aniq sabab faqat shu yerda.
     switch (e.businessRule) {
@@ -827,7 +955,10 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
     // javobdan olinadi, o'ylab topilmaydi.
     final currency = parseNonBlank(e.extra['currencyId']) ?? '';
     final rows = <(String, double?)>[
-      (tr(context, 'checkout_credit_limit'), parseMoney(e.extra['creditLimit'])),
+      (
+        tr(context, 'checkout_credit_limit'),
+        parseMoney(e.extra['creditLimit'])
+      ),
       (tr(context, 'checkout_debt'), parseMoney(e.extra['currentDebt'])),
       (tr(context, 'checkout_open_orders'), parseMoney(e.extra['openOrders'])),
       (tr(context, 'checkout_this_order'), parseMoney(e.extra['thisOrder'])),
@@ -879,6 +1010,13 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
     // (§7). Savat esa allaqachon tozalangan.
     final number = order.orderNumber ?? '#${order.id}';
     final total = order.totalAmount;
+    // Server buyurtmada sovg'ani qo'shgan / qisqartirgan bo'lsa — uning
+    // matnlari o'zgarishsiz, faqat shu yerda (bir marta). Bo'sh matn
+    // chizilmaydi.
+    final changes = [
+      for (final a in order.promotionAdjustments)
+        if (a.text.isNotEmpty) a.text,
+    ];
 
     await showDialog<void>(
       context: context,
@@ -888,8 +1026,8 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(trp(dialogContext, 'checkout_order_number',
-                {'number': number})),
+            Text(trp(
+                dialogContext, 'checkout_order_number', {'number': number})),
             if (total != null) ...[
               const SizedBox(height: 8),
               Text(trp(dialogContext, 'checkout_order_amount', {
@@ -907,6 +1045,18 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
                   order.cashbackCurrencyId ?? order.currencyId ?? '',
                 ),
               })),
+            ],
+            if (changes.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                tr(dialogContext, 'promo_order_changes'),
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              for (final text in changes)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(text),
+                ),
             ],
           ],
         ),
@@ -1140,7 +1290,8 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
                   value: location.id,
                   // Yorliq `displayName` dan: zahira zanjiri modelda
                   // (`address` -> `landmark` -> `code` -> `#id`).
-                  child: Text(location.displayName, overflow: TextOverflow.ellipsis),
+                  child: Text(location.displayName,
+                      overflow: TextOverflow.ellipsis),
                 ),
             ],
             onChanged: _sending
@@ -1488,6 +1639,14 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
     final cart = _cart!;
     final newPrices = {for (final c in changes) c.line: c.newPrice};
     final currency = cart.currencyId ?? '';
+    // Jami savat ekranidagi qoida bilan (Task 9): server summasi faqat joriy
+    // savatniki bo'lsa; hisob yiqilsa yalpi summa «≈» bilan.
+    final fresh = _freshPromotion;
+    final freshCurrency = fresh?.currencyId ?? currency;
+    final approximate = _promotionApproximate;
+    final smallGrey = Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: Colors.grey.shade700,
+        );
 
     return _Section(
       icon: Icons.shopping_cart_outlined,
@@ -1508,22 +1667,51 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(tr(context, 'checkout_cart_total')),
+              Text(fresh != null
+                  ? tr(context, 'promo_to_pay')
+                  : tr(context, 'checkout_cart_total')),
               Text(
-                _withCurrency(cart.total, currency),
+                fresh != null
+                    ? _withCurrency(fresh.totalAmount!, freshCurrency)
+                    : '${approximate ? '≈ ' : ''}'
+                        '${_withCurrency(cart.total, currency)}',
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ],
           ),
+          if (fresh != null && (fresh.discountAmount ?? 0) > 0)
+            _promoRow(tr(context, 'promo_discount'),
+                _withCurrency(fresh.discountAmount!, freshCurrency), null),
+          if (fresh != null && fresh.benefit > 0)
+            _promoRow(
+                tr(context, 'promo_benefit'),
+                _withCurrency(fresh.benefit, freshCurrency),
+                Colors.green.shade800),
+          if (approximate) ...[
+            const SizedBox(height: 4),
+            Text(tr(context, 'promo_calc_at_checkout'), style: smallGrey),
+          ],
           const SizedBox(height: 4),
           // Yakuniy summa buyurtma javobidan olinadi (§7) — bu raqam faqat
           // ko'rsatish uchun.
-          Text(
-            tr(context, 'checkout_final_total_hint'),
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Colors.grey.shade700,
-                ),
-          ),
+          Text(tr(context, 'checkout_final_total_hint'), style: smallGrey),
+        ],
+      ),
+    );
+  }
+
+  /// Aksiya summasi qatori (chegirma, foyda): yorliq va server raqami.
+  Widget _promoRow(String label, String amount, Color? color) {
+    final style = Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: color ?? Colors.grey.shade700,
+        );
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: style),
+          Text(amount, style: style?.copyWith(fontWeight: FontWeight.w600)),
         ],
       ),
     );
@@ -1532,6 +1720,7 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
   /// Eski ekrandagi pastki panel: summa, keshbek va ikki tugma.
   Widget _submitBar(bool canSubmit) {
     final cart = _cart!;
+    final fresh = _freshPromotion;
     final primary = Theme.of(context).primaryColor;
     final labelStyle = TextStyle(
       fontSize: 16,
@@ -1556,9 +1745,18 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('${tr(context, 'cart_total_label')}:', style: labelStyle),
                   Text(
-                    _withCurrency(cart.total, cart.currencyId ?? ''),
+                    fresh != null
+                        ? '${tr(context, 'promo_to_pay')}:'
+                        : '${tr(context, 'cart_total_label')}:',
+                    style: labelStyle,
+                  ),
+                  Text(
+                    fresh != null
+                        ? _withCurrency(fresh.totalAmount!,
+                            fresh.currencyId ?? cart.currencyId ?? '')
+                        : '${_promotionApproximate ? '≈ ' : ''}'
+                            '${_withCurrency(cart.total, cart.currencyId ?? '')}',
                     style: labelStyle,
                   ),
                 ],
@@ -1772,9 +1970,10 @@ class _BlockedBlock extends StatelessWidget {
                         ),
                         Text(
                           blocked.reason(context),
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: Colors.red.shade900,
-                              ),
+                          style:
+                              Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: Colors.red.shade900,
+                                  ),
                         ),
                       ],
                     ),
@@ -1841,7 +2040,12 @@ class _CartRow extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        Text(_withCurrency(line.amount, currencyId)),
+        // Qator faqat o'qiladi (javoblar §8): miqdor va o'chirish «Итог» da.
+        // Sovg'a savat ekranidagidek «Bepul» belgisi bilan.
+        if (line.isGift)
+          const EshopFreeLabel()
+        else
+          Text(_withCurrency(line.amount, currencyId)),
       ],
     );
   }

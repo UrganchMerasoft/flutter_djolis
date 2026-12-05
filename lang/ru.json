@@ -703,5 +703,9 @@
   "promo_wd_4": "Чт",
   "promo_wd_5": "Пт",
   "promo_wd_6": "Сб",
-  "promo_wd_7": "Вс"
+  "promo_wd_7": "Вс",
+  "promo_no_gift": "Вы не выбрали подарок",
+  "promo_choose": "Выбрать",
+  "promo_without_gift": "Без подарка",
+  "promo_order_changes": "Изменения по акции"
 }

@@ -354,6 +354,8 @@ class _EshopShellState extends State<EshopShell> with WidgetsBindingObserver {
         builder: (_) => EshopCheckoutPage(
           cartStore: _cart,
           salesHold: _salesHold,
+          promotions: _promotions,
+          promotionsStore: _promotionsStore,
           // Buyurtma berilgandan keyin savat bo'sh — checkout va savat
           // ekranlari yopilib, katalogga qaytiladi. Buyurtmani bekor qilish
           // yoki tahrirlash yo'li ataylab yo'q: serverda bunday endpoint

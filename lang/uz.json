@@ -700,5 +700,9 @@
   "promo_wd_4": "Pay",
   "promo_wd_5": "Ju",
   "promo_wd_6": "Sha",
-  "promo_wd_7": "Yak"
+  "promo_wd_7": "Yak",
+  "promo_no_gift": "Siz sovg'ani tanlamadingiz",
+  "promo_choose": "Tanlash",
+  "promo_without_gift": "Sovg'asiz",
+  "promo_order_changes": "Aksiya bo'yicha o'zgarishlar"
 }

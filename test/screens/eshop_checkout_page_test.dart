@@ -5,14 +5,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_djolis/api/catalog_api.dart';
 import 'package:flutter_djolis/api/dashboard_api.dart';
 import 'package:flutter_djolis/api/orders_api.dart';
+import 'package:flutter_djolis/api/promotions_api.dart';
 import 'package:flutter_djolis/core/api_client.dart';
 import 'package:flutter_djolis/core/cart_store.dart';
 import 'package:flutter_djolis/core/catalog_store.dart';
+import 'package:flutter_djolis/core/promotion_cart_controller.dart';
+import 'package:flutter_djolis/core/promotions_store.dart';
 import 'package:flutter_djolis/core/sales_hold_store.dart';
 import 'package:flutter_djolis/models/customer_profile.dart';
 import 'package:flutter_djolis/models/cart_line.dart';
 import 'package:flutter_djolis/models/eshop_order.dart';
+import 'package:flutter_djolis/models/promotion_evaluation.dart';
 import 'package:flutter_djolis/screens/eshop/eshop_checkout_page.dart';
+import 'package:flutter_djolis/screens/eshop/eshop_free_label.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -109,10 +114,12 @@ MockClientHandler backend({
   FutureOr<http.Response> Function(int call)? onOrder,
   List<Map<String, dynamic>>? orderBodies,
   List<Map<String, Object?>> cashbackWallets = const [],
+  List<String>? paths,
 }) {
   var locationCalls = 0;
   var orderCalls = 0;
   return (request) async {
+    paths?.add(request.url.path);
     switch (request.url.path) {
       case '/eshop/locations':
         locationCalls += 1;
@@ -136,6 +143,30 @@ MockClientHandler backend({
         orderCalls += 1;
         orderBodies?.add(jsonDecode(request.body) as Map<String, dynamic>);
         return onOrder?.call(orderCalls) ?? _json(_createdOrder, 201);
+      case '/eshop/promotions':
+        return _json(const <Object>[]);
+      case '/eshop/promotions/31':
+        // Sovg'a tanlash oynasi uchun kartochka: bitta tanlanadigan tovar.
+        return _json({
+          'promotion': {
+            'id': 31,
+            'code': 'AK',
+            'name': '10+1',
+            'summary': 's',
+            'rewardKind': 'GIFT',
+            'dateFrom': '2026-12-01',
+            'dateTo': '2026-12-31',
+            'standalone': false,
+          },
+          'products': [
+            {
+              'conditionIndexes': <Object>[],
+              'giftAllowed': true,
+              'product': {'id': 1003, 'name': 'Krem C'},
+            },
+          ],
+          'files': <Object>[],
+        });
     }
     return http.Response('yo\'q', 404);
   };
@@ -180,12 +211,71 @@ Future<CartStore> makeCart(List<CartLine> lines) async {
 
 // --- Pump ------------------------------------------------------------------
 
+/// Aksiya savatining bepul qatori: Krem B (1002), baza birligida.
+CartLine _giftLine({int productId = 1002, String name = 'Krem B'}) => CartLine(
+      productId: productId,
+      name: name,
+      uomId: 7,
+      uomName: 'dona',
+      factor: 1,
+      base: true,
+      qty: 1,
+      unitPrice: 5000,
+      currencyId: 'UZS',
+      promoRole: 'GIFT',
+      promoId: 31,
+    );
+
+/// `promotionId` 31 li savat.
+Future<CartStore> makePromotionCart(List<CartLine> lines) async {
+  final cart = await makeCart(lines);
+  await cart.setPromotion(31);
+  return cart;
+}
+
+/// Aksiya hisobining holatini test o'zi beradi; `evaluate` so'rovi ketmaydi.
+class FakePromotions extends PromotionCartController {
+  FakePromotions._(CartStore cart, PromotionsApi api)
+      : super(cart: cart, api: api, promotions: PromotionsStore(api));
+
+  static Future<FakePromotions> make(CartStore cart) async {
+    final api = PromotionsApi(makeClient(
+      await loggedInSession(),
+      (req) async => http.Response('{}', 200),
+    ));
+    return FakePromotions._(cart, api);
+  }
+
+  PromotionCartStatus fakeStatus = PromotionCartStatus.ready;
+  PromotionEvaluation? fakeResult;
+  bool fakeFresh = true;
+  int activated = 0;
+  int deactivated = 0;
+
+  @override
+  PromotionCartStatus get status => fakeStatus;
+  @override
+  PromotionEvaluation? get result => fakeResult;
+  @override
+  bool get isFresh => fakeFresh;
+  @override
+  void activate() => activated++;
+  @override
+  void deactivate() => deactivated++;
+}
+
 class Harness {
-  Harness({required this.cart, required this.orders, required this.catalog});
+  Harness({
+    required this.cart,
+    required this.orders,
+    required this.catalog,
+    required this.promotionsStore,
+  });
 
   final CartStore cart;
   final List<EshopOrder> orders;
   final CatalogStore catalog;
+  final PromotionsStore promotionsStore;
 }
 
 Future<Harness> pumpCheckout(
@@ -194,6 +284,7 @@ Future<Harness> pumpCheckout(
   List<CartLine> lines = const [],
   CartStore? cart,
   SalesHoldStore? salesHold,
+  PromotionCartController? promotions,
 }) async {
   // Uzun viewport: forma to'liq sig'adi va testlar scroll bilan ovora
   // bo'lmaydi.
@@ -204,6 +295,7 @@ Future<Harness> pumpCheckout(
   final store = cart ?? await makeCart(lines);
   final ApiClient client = makeClient(await loggedInSession(), handler);
   final catalog = CatalogStore(CatalogApi(client));
+  final promotionsStore = PromotionsStore(PromotionsApi(client));
   final placed = <EshopOrder>[];
 
   await tester.pumpWidget(localizedApp(
@@ -214,15 +306,21 @@ Future<Harness> pumpCheckout(
       dashboardApi: DashboardApi(client),
       onOrderPlaced: (_, order) => placed.add(order),
       salesHold: salesHold,
+      promotions: promotions,
+      promotionsStore: promotionsStore,
     ),
   ));
   await tester.pumpAndSettle();
 
-  return Harness(cart: store, orders: placed, catalog: catalog);
+  return Harness(
+    cart: store,
+    orders: placed,
+    catalog: catalog,
+    promotionsStore: promotionsStore,
+  );
 }
 
-Finder get _submitButton =>
-    find.widgetWithText(ElevatedButton, 'Yuborish');
+Finder get _submitButton => find.widgetWithText(ElevatedButton, 'Yuborish');
 
 Future<void> tapSubmit(WidgetTester tester) async {
   await tester.tap(_submitButton);
@@ -334,7 +432,8 @@ void main() {
       expect(bodies.single['customerLocationId'], 56);
     });
 
-    testWidgets('isDefault manzil oldindan tanlanadi, boshqasini tanlash '
+    testWidgets(
+        'isDefault manzil oldindan tanlanadi, boshqasini tanlash '
         'mumkin (N21)', (tester) async {
       final bodies = <Map<String, dynamic>>[];
       await pumpCheckout(
@@ -453,7 +552,12 @@ void main() {
         handler: backend(
           // Sovun (id 2) katalogdan tushib qolgan.
           products: const [
-            {'id': 1, 'name': 'Shampun', 'currencyId': 'UZS', 'unitPrice': 12000},
+            {
+              'id': 1,
+              'name': 'Shampun',
+              'currencyId': 'UZS',
+              'unitPrice': 12000
+            },
           ],
           orderBodies: bodies,
         ),
@@ -477,8 +581,7 @@ void main() {
       expect(bodies, isEmpty);
     });
 
-    testWidgets(
-        'katalog to\'liq bo\'lmasa (truncated) "topilmadi" bloklamaydi',
+    testWidgets('katalog to\'liq bo\'lmasa (truncated) "topilmadi" bloklamaydi',
         (tester) async {
       // truncated: /all 3000 dan oshgani uchun kesilgan (Q113). Mahsulot
       // kesilgan qismda qolgan bo'lishi mumkin, shuning uchun uni "sotuvdan
@@ -488,7 +591,12 @@ void main() {
         tester,
         handler: backend(
           products: const [
-            {'id': 1, 'name': 'Shampun', 'currencyId': 'UZS', 'unitPrice': 12000},
+            {
+              'id': 1,
+              'name': 'Shampun',
+              'currencyId': 'UZS',
+              'unitPrice': 12000
+            },
           ],
           truncated: true,
           orderBodies: bodies,
@@ -500,7 +608,8 @@ void main() {
       expect(
         tester.widget<ElevatedButton>(_submitButton).onPressed,
         isNotNull,
-        reason: 'to\'liq bo\'lmagan katalog haqiqiy buyurtmani to\'smasligi kerak',
+        reason:
+            'to\'liq bo\'lmagan katalog haqiqiy buyurtmani to\'smasligi kerak',
       );
     });
 
@@ -515,17 +624,24 @@ void main() {
         lines: [_baseLine],
       );
 
-      expect(find.text('Narxi yo\'q — hozir buyurtma qilinmaydi'), findsOneWidget);
+      expect(
+          find.text('Narxi yo\'q — hozir buyurtma qilinmaydi'), findsOneWidget);
       expect(tester.widget<ElevatedButton>(_submitButton).onPressed, isNull);
     });
 
-    testWidgets('narx o\'zgargan qator ikki narx bilan ko\'rsatiladi, lekin '
+    testWidgets(
+        'narx o\'zgargan qator ikki narx bilan ko\'rsatiladi, lekin '
         'bloklamaydi', (tester) async {
       await pumpCheckout(
         tester,
         handler: backend(
           products: const [
-            {'id': 1, 'name': 'Shampun', 'currencyId': 'UZS', 'unitPrice': 15000},
+            {
+              'id': 1,
+              'name': 'Shampun',
+              'currencyId': 'UZS',
+              'unitPrice': 15000
+            },
           ],
         ),
         lines: [_baseLine],
@@ -739,7 +855,8 @@ void main() {
         'Bu birlik endi sotilmaydi — o\'chirib, mahsulotni qayta qo\'shing';
     const qtyReason = 'Paketlar soni butun bo\'lishi kerak';
 
-    testWidgets('ESHOP_UNIT_NOT_ALLOWED: lines dagi qator bloklanadi, '
+    testWidgets(
+        'ESHOP_UNIT_NOT_ALLOWED: lines dagi qator bloklanadi, '
         'o\'chirilgach tugma ochiladi', (tester) async {
       final harness = await pumpCheckout(
         tester,
@@ -800,13 +917,15 @@ void main() {
 
       expect(find.text(unitReason), findsOneWidget);
       final blockedName = find.descendant(
-        of: find.ancestor(of: find.text(unitReason), matching: find.byType(Row)),
+        of: find.ancestor(
+            of: find.text(unitReason), matching: find.byType(Row)),
         matching: find.text('Shampun'),
       );
       expect(blockedName, findsOneWidget);
     });
 
-    testWidgets('ESHOP_QTY_NOT_WHOLE_UNIT: faqat productIds bo\'lsa ham '
+    testWidgets(
+        'ESHOP_QTY_NOT_WHOLE_UNIT: faqat productIds bo\'lsa ham '
         'qator belgilanadi', (tester) async {
       await pumpCheckout(
         tester,
@@ -966,8 +1085,7 @@ void main() {
             // Birinchi javob ochiq, `409` dan keyingisi yopiq.
             return _json(creditCalls == 1 ? _noCreditLimit : _creditClosed);
           }
-          if (request.url.path == '/eshop/orders' &&
-              request.method == 'POST') {
+          if (request.url.path == '/eshop/orders' && request.method == 'POST') {
             return _json({
               'status': 409,
               'errorCode': 'DOC_BUSINESS_VIOLATION',
@@ -1351,7 +1469,8 @@ void main() {
           const {'customerId': 4410},
         );
 
-    testWidgets('ilova matni, savat qoladi, qayta yuborish yo\'q, UUID tashlanadi',
+    testWidgets(
+        'ilova matni, savat qoladi, qayta yuborish yo\'q, UUID tashlanadi',
         (tester) async {
       final bodies = <Map<String, dynamic>>[];
       final harness = await pumpCheckout(
@@ -1436,6 +1555,375 @@ void main() {
         tester.widget<ElevatedButton>(_submitButton).onPressed,
         isNull,
       );
+    });
+  });
+
+  group('aksiya (Task 12)', () {
+    /// Keshbek yoqilgan katalog va savatdagi sovg'a tovarlari.
+    const promoCatalog = [
+      {
+        'id': 1,
+        'name': 'Shampun',
+        'currencyId': 'UZS',
+        'unitPrice': 12000,
+        'cashbackPercent': 2,
+      },
+      {'id': 2, 'name': 'Sovun', 'currencyId': 'UZS', 'unitPrice': 8000},
+      {'id': 1002, 'name': 'Krem B', 'currencyId': 'UZS', 'unitPrice': 5000},
+      {'id': 1003, 'name': 'Krem C', 'currencyId': 'UZS', 'unitPrice': 6000},
+    ];
+    const lackOfCashback =
+        'Cashback yetarli emas! To\'lov usulini o\'zgartiring';
+
+    testWidgets('tanada promotionId va sovg\'a qatori', (tester) async {
+      final bodies = <Map<String, dynamic>>[];
+      final cart = await makePromotionCart([_baseLine, _giftLine()]);
+      await pumpCheckout(
+        tester,
+        handler: backend(products: promoCatalog, orderBodies: bodies),
+        cart: cart,
+      );
+
+      // Sovg'a qatori savat ekranidagidek «Bepul» belgisi bilan.
+      expect(find.byType(EshopFreeLabel), findsOneWidget);
+
+      await chooseDelivery(tester);
+      await tapSubmit(tester);
+
+      expect(bodies.single['promotionId'], 31);
+      expect(bodies.single['items'], [
+        {'productId': 1, 'qty': 2},
+        {'productId': 1002, 'qty': 1, 'promoRole': 'GIFT', 'promoId': 31},
+      ]);
+    });
+
+    testWidgets(
+        'keshbek: totalAmount bilan solishtiriladi (yalpi yetmaydi, total '
+        'yetadi — yuboriladi)', (tester) async {
+      final bodies = <Map<String, dynamic>>[];
+      final cart = await makeCart([_baseLine]);
+      final promo = await FakePromotions.make(cart);
+      // Yalpi 24 000, aksiyadan keyin 18 000; hamyonda 20 000.
+      promo.fakeResult = PromotionEvaluation.fromJson({
+        'subtotalAmount': 24000,
+        'discountAmount': 6000,
+        'totalAmount': 18000,
+        'currencyId': 'UZS',
+        'applied': [
+          {
+            'applied': {'promotionId': 31, 'value': 6000, 'currencyId': 'UZS'},
+            'text': 'x',
+          },
+        ],
+      });
+      await pumpCheckout(
+        tester,
+        handler: backend(
+          products: promoCatalog,
+          orderBodies: bodies,
+          cashbackWallets: const [
+            {'currencyId': 'UZS', 'balance': 20000, 'available': 20000},
+          ],
+        ),
+        cart: cart,
+        promotions: promo,
+      );
+
+      expect(promo.activated, 1);
+      // Jami savat ekranidagi qoida bilan: server summasi va foyda.
+      expect(find.text('To\'lov uchun:'), findsOneWidget);
+      expect(find.text('${_money.format(18000)} UZS'), findsWidgets);
+      expect(find.text('Sizning foydangiz'), findsWidgets);
+
+      await tester.tap(find.text('Keshbek orqali to\'lash'));
+      await tester.pumpAndSettle();
+      expect(find.text(lackOfCashback), findsNothing);
+
+      await tapSubmit(tester);
+      expect(bodies.single['paymentMethod'], 'CASHBACK');
+    });
+
+    testWidgets('evaluate failed — keshbek pre-check yo\'q', (tester) async {
+      final bodies = <Map<String, dynamic>>[];
+      final cart = await makeCart([_baseLine]);
+      final promo = await FakePromotions.make(cart);
+      promo.fakeStatus = PromotionCartStatus.failed;
+      promo.fakeFresh = false;
+      // Eski natija qoladi, lekin u boshqa savatniki — ishlatilmaydi.
+      promo.fakeResult = PromotionEvaluation.fromJson(
+          {'totalAmount': 500, 'currencyId': 'UZS'});
+      await pumpCheckout(
+        tester,
+        handler: backend(
+          products: promoCatalog,
+          orderBodies: bodies,
+          cashbackWallets: const [
+            {'currencyId': 'UZS', 'balance': 1000, 'available': 1000},
+          ],
+        ),
+        cart: cart,
+        promotions: promo,
+      );
+
+      expect(find.text('≈ ${_money.format(24000)} UZS'), findsWidgets);
+      expect(find.text('Aksiyalar buyurtma rasmiylashtirilganda hisoblanadi'),
+          findsOneWidget);
+      expect(find.text('${_money.format(500)} UZS'), findsNothing);
+
+      await tester.tap(find.text('Keshbek orqali to\'lash'));
+      await tester.pumpAndSettle();
+      expect(find.text(lackOfCashback), findsNothing);
+
+      await tapSubmit(tester);
+      expect(bodies.single['paymentMethod'], 'CASHBACK');
+    });
+
+    testWidgets('eski server (unsupported) — keshbek tekshiruvi avvalgidek',
+        (tester) async {
+      final bodies = <Map<String, dynamic>>[];
+      final cart = await makeCart([_baseLine]);
+      final promo = await FakePromotions.make(cart);
+      promo.fakeStatus = PromotionCartStatus.unsupported;
+      promo.fakeFresh = false;
+      await pumpCheckout(
+        tester,
+        handler: backend(
+          products: promoCatalog,
+          orderBodies: bodies,
+          cashbackWallets: const [
+            {'currencyId': 'UZS', 'balance': 1000, 'available': 1000},
+          ],
+        ),
+        cart: cart,
+        promotions: promo,
+      );
+
+      expect(find.textContaining('≈'), findsNothing);
+
+      await tester.tap(find.text('Keshbek orqali to\'lash'));
+      await tester.pumpAndSettle();
+      expect(find.text(lackOfCashback), findsOneWidget);
+
+      await tapSubmit(tester);
+      expect(bodies, isEmpty);
+    });
+
+    testWidgets('needsGiftChoice — dialog; Без подарка — yuboriladi',
+        (tester) async {
+      final bodies = <Map<String, dynamic>>[];
+      final cart = await makePromotionCart([_baseLine]);
+      final promo = await FakePromotions.make(cart);
+      promo.fakeResult = PromotionEvaluation.fromJson({
+        'totalAmount': 24000,
+        'currencyId': 'UZS',
+        'gifts': [
+          {'promotionId': 31, 'qtyDue': 1, 'boughtProductIds': <Object>[]},
+        ],
+      });
+      await pumpCheckout(
+        tester,
+        handler: backend(products: promoCatalog, orderBodies: bodies),
+        cart: cart,
+        promotions: promo,
+      );
+
+      await chooseDelivery(tester);
+      await tapSubmit(tester);
+
+      expect(find.text('Siz sovg\'ani tanlamadingiz'), findsOneWidget);
+      expect(bodies, isEmpty);
+
+      // «Выбрать» — tanlash oynasi ochiladi, buyurtma ketmaydi.
+      await tester.tap(find.text('Tanlash'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sovg\'ani tanlang'), findsOneWidget);
+      expect(bodies, isEmpty);
+
+      await tester.tap(find.text('Krem C'));
+      await tester.pumpAndSettle();
+      expect(cart.lines.where((l) => l.isGift).single.productId, 1003);
+      expect(bodies, isEmpty);
+
+      // Natija hali yangilanmagan (soxta): dialog yana chiqadi, endi
+      // «Без подарка» — ogohlantirish bloklamaydi.
+      await tapSubmit(tester);
+      expect(find.text('Siz sovg\'ani tanlamadingiz'), findsOneWidget);
+      await tester.tap(find.text('Sovg\'asiz'));
+      await tester.pumpAndSettle();
+
+      expect(bodies, hasLength(1));
+      expect(bodies.single['items'], [
+        {'productId': 1, 'qty': 2},
+        {'productId': 1003, 'qty': 1, 'promoRole': 'GIFT', 'promoId': 31},
+      ]);
+    });
+
+    testWidgets(
+        '409 ESHOP_PROMOTION_ENDED — promotionId tushadi, sovg\'alar ketadi, '
+        'yangi clientRequestId', (tester) async {
+      final bodies = <Map<String, dynamic>>[];
+      final paths = <String>[];
+      final cart = await makePromotionCart([_baseLine, _giftLine()]);
+      final harness = await pumpCheckout(
+        tester,
+        handler: backend(
+          products: promoCatalog,
+          orderBodies: bodies,
+          paths: paths,
+          onOrder: (call) => call == 1
+              ? _problem(409, 'ESHOP_PROMOTION_ENDED', 'Aksiya tugadi')
+              : _json(_createdOrder, 201),
+        ),
+        cart: cart,
+      );
+
+      await chooseDelivery(tester);
+      await tapSubmit(tester);
+
+      expect(bodies.single['promotionId'], 31);
+      // Server matni ko'rsatiladi.
+      expect(find.text('Aksiya tugadi'), findsOneWidget);
+      // Aksiya va uning sovg'asi ketdi, pullik qator qoldi.
+      expect(harness.cart.promotionId, isNull);
+      expect(harness.cart.lines.any((l) => l.isGift), isFalse);
+      expect(harness.cart.lineCount, 1);
+      expect(harness.cart.pendingOrderId, isNull);
+      // Aksiyalar ro'yxati qayta o'qildi (`forget`).
+      expect(paths.where((p) => p == '/eshop/promotions'), hasLength(1));
+      // Savat o'zgardi: o'sha so'rovni qayta yuborish taklif qilinmaydi.
+      expect(find.text('Qayta yuborish'), findsNothing);
+
+      await tapSubmit(tester);
+
+      expect(bodies, hasLength(2));
+      expect(bodies[1]['clientRequestId'], isNot(bodies[0]['clientRequestId']));
+      expect(bodies[1].containsKey('promotionId'), isFalse);
+      expect(bodies[1]['items'], [
+        {'productId': 1, 'qty': 2},
+      ]);
+      expect(find.text('Buyurtma qabul qilindi'), findsOneWidget);
+    });
+
+    testWidgets('GIFT_ADDED matni muvaffaqiyat dialogida', (tester) async {
+      final paths = <String>[];
+      final cart = await makePromotionCart([_baseLine]);
+      await pumpCheckout(
+        tester,
+        handler: backend(
+          products: promoCatalog,
+          paths: paths,
+          onOrder: (_) => _json({
+            ...(_createdOrder as Map<String, Object?>),
+            'promotionId': 31,
+            'promotions': [
+              {
+                'promotionId': 31,
+                'name': '10+1',
+                'times': 1,
+                'giftEntitled': 1,
+                'giftQty': 1,
+                'value': 5000,
+                'currencyId': 'UZS',
+              },
+            ],
+            'promotionAdjustments': [
+              {
+                'key': 1,
+                'productId': 1002,
+                'kind': 'GIFT_ADDED',
+                'promoId': 31,
+                'before': 0,
+                'after': 1,
+                'reason': 'AUTO_ADDED',
+                'text': 'Sovg\'a qo\'shildi: Krem B, 1 dona',
+              },
+              // Bo'sh matn chizilmaydi.
+              {
+                'key': 1,
+                'productId': 1002,
+                'kind': 'GIFT_TRIMMED',
+                'promoId': 31,
+                'before': 1,
+                'after': 1,
+                'text': '',
+              },
+            ],
+          }, 201),
+        ),
+        cart: cart,
+      );
+      expect(paths.where((p) => p == '/eshop/promotions'), isEmpty);
+
+      await chooseDelivery(tester);
+      await tapSubmit(tester);
+
+      expect(find.text('Buyurtma qabul qilindi'), findsOneWidget);
+      expect(find.text('Aksiya bo\'yicha o\'zgarishlar'), findsOneWidget);
+      expect(find.text('Sovg\'a qo\'shildi: Krem B, 1 dona'), findsOneWidget);
+      // Buyurtma aksiyani ishlatdi: `timesLeft` uchun ro'yxat qayta o'qiladi.
+      expect(paths.where((p) => p == '/eshop/promotions'), hasLength(1));
+    });
+
+    testWidgets('aksiya savati — qatorni o\'chirish tugmasi yo\'q',
+        (tester) async {
+      // Sovg'a tovarining narxi yo'q: narxsiz tovar ham sovg'a bo'la oladi,
+      // ya'ni u «buyurtma qilinmaydi» bo'lib bloklanmaydi.
+      final cart = await makePromotionCart([_baseLine, _giftLine()]);
+      await pumpCheckout(
+        tester,
+        handler: backend(products: const [
+          {'id': 1, 'name': 'Shampun', 'currencyId': 'UZS', 'unitPrice': 12000},
+          {'id': 1002, 'name': 'Krem B', 'currencyId': 'UZS'},
+        ]),
+        cart: cart,
+      );
+
+      expect(find.byType(EshopFreeLabel), findsOneWidget);
+      expect(find.text('O\'chirish'), findsNothing);
+      expect(
+          find.text('Bu mahsulotlar hozir buyurtma qilinmaydi'), findsNothing);
+      expect(find.byIcon(Icons.delete_outline), findsNothing);
+      expect(find.byIcon(Icons.add), findsNothing);
+      expect(find.byIcon(Icons.remove), findsNothing);
+      // Yagona matn maydoni — buyurtma izohi; miqdor maydoni yo'q.
+      expect(find.byType(TextField), findsOneWidget);
+      expect(tester.widget<ElevatedButton>(_submitButton).onPressed, isNotNull);
+    });
+
+    testWidgets(
+        'ESHOP_NO_PRICE: sovg\'a qatori belgilanmaydi, o\'chirish pullik '
+        'qatorni oladi', (tester) async {
+      // Bir tovar ham pullik, ham sovg'a: `productId` bo'yicha belgi faqat
+      // pullik qatorga tushadi.
+      final cart = await makePromotionCart(
+          [_baseLine, _giftLine(productId: 1, name: 'Shampun')]);
+      final harness = await pumpCheckout(
+        tester,
+        handler: backend(
+          products: promoCatalog,
+          onOrder: (_) => _problem(
+            409,
+            'ESHOP_NO_PRICE',
+            'Ayrim mahsulotlar hozir buyurtma qilinmaydi',
+            const {
+              'productIds': [1],
+            },
+          ),
+        ),
+        cart: cart,
+      );
+
+      await chooseDelivery(tester);
+      await tapSubmit(tester);
+
+      expect(find.text('Server hozir buyurtma qabul qilmadi'), findsOneWidget);
+      expect(find.text('O\'chirish'), findsOneWidget);
+
+      await tester.tap(find.text('O\'chirish'));
+      await tester.pumpAndSettle();
+
+      expect(harness.cart.lines.single.isGift, isTrue);
+      expect(harness.cart.lines.single.productId, 1);
     });
   });
 }

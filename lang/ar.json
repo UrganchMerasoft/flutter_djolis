@@ -682,5 +682,9 @@
   "promo_wd_4": "الخميس",
   "promo_wd_5": "الجمعة",
   "promo_wd_6": "السبت",
-  "promo_wd_7": "الأحد"
+  "promo_wd_7": "الأحد",
+  "promo_no_gift": "لم تختر هدية",
+  "promo_choose": "اختيار",
+  "promo_without_gift": "بدون هدية",
+  "promo_order_changes": "تغييرات العرض"
 }
