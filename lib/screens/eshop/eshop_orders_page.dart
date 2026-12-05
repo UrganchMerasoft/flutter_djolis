@@ -20,6 +20,7 @@ import '../../core/mysettings.dart';
 import '../../models/eshop_order.dart';
 import 'eshop_card_book_page.dart';
 import 'eshop_card_payment_page.dart';
+import 'eshop_free_label.dart';
 import 'eshop_payment_page.dart';
 import 'eshop_theme.dart';
 import '../../core/currency.dart';
@@ -387,8 +388,7 @@ class _OrderCard extends StatelessWidget {
           const SizedBox(height: 8),
           Row(
             children: [
-              Icon(Icons.event_outlined,
-                  size: 14, color: Colors.grey.shade600),
+              Icon(Icons.event_outlined, size: 14, color: Colors.grey.shade600),
               const SizedBox(width: 4),
               // Faqat **sana**: `EshopOrderOutDTO` da `orderDate`
               // `LocalDate`, ya'ni vaqt belgisi yo'q. `createdAt` ham,
@@ -707,18 +707,18 @@ class _EshopOrderDetailPageState extends State<EshopOrderDetailPage> {
     return SizedBox(
       height: 48,
       child: ElevatedButton.icon(
-              key: const Key('order-print'),
-              onPressed: _printing ? null : () => _print(order),
-              icon: _printing
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.print_outlined, size: 18),
-              label: Text(
-                _printing ? tr(context, 'gl_loading') : tr(context, 'orders_print'),
-              ),
+        key: const Key('order-print'),
+        onPressed: _printing ? null : () => _print(order),
+        icon: _printing
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.print_outlined, size: 18),
+        label: Text(
+          _printing ? tr(context, 'gl_loading') : tr(context, 'orders_print'),
+        ),
         style: ElevatedButton.styleFrom(
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
@@ -817,7 +817,48 @@ class _OrderDetailBody extends StatelessWidget {
         _header(context),
         const SizedBox(height: 12),
         _lines(context),
+        if (order.promotions.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _promotions(context),
+        ],
       ],
+    );
+  }
+
+  /// Buyurtma olgan aksiyalar: nomi va (bo'lsa) foydasi.
+  Widget _promotions(BuildContext context) {
+    final muted = Theme.of(context)
+        .textTheme
+        .bodySmall
+        ?.copyWith(color: Colors.grey.shade700);
+    return _Section(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final promo in order.promotions)
+            if (promo.name != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      promo.name!,
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                    ),
+                    if (promo.value > 0)
+                      Text(
+                        '${tr(context, 'promo_benefit')}: '
+                        '${_money(promo.value, promo.currencyId ?? order.currencyId)}',
+                        style: muted,
+                      ),
+                  ],
+                ),
+              ),
+        ],
+      ),
     );
   }
 
@@ -934,7 +975,8 @@ class _OrderDetailBody extends StatelessWidget {
         children: [
           GlassCardTitle(
             icon: Icons.list_alt_outlined,
-            title: trp(context, 'orders_lines_title', {'count': order.items.length}),
+            title: trp(
+                context, 'orders_lines_title', {'count': order.items.length}),
           ),
           const SizedBox(height: 4),
           for (final item in order.items)
@@ -977,14 +1019,14 @@ class _LineRow extends StatelessWidget {
                   height: 1.3,
                 ),
           ),
-          if (item.productCode != null)
-            Text(item.productCode!, style: muted),
+          if (item.productCode != null) Text(item.productCode!, style: muted),
           const SizedBox(height: 4),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
                 child: Text(
+                  // Bepul qatorda narx yo'q: faqat miqdor va birlik.
                   // `qty` / `unitPrice` **qator birligida** keladi (§12):
                   // qayta hisoblash yo'q. `uomId` / `uomName` faqat ma'lumot
                   // nuqsonida `null` bo'ladi — bunda birlik nomi o'ylab
@@ -996,17 +1038,30 @@ class _LineRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Text(
-                _money(item.amount, currencyId),
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-              ),
+              if (item.free)
+                const EshopFreeLabel()
+              else
+                Text(
+                  _money(item.payable, currencyId),
+                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
             ],
           ),
+          if (!item.free && (item.discountAmount ?? 0) > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                '${tr(context, 'promo_discount')}: '
+                '${_money(item.discountAmount, currencyId)}',
+                style: muted,
+              ),
+            ),
           // Qator cashback'i — buyurtma paytida muzlatilgan qiymat (§12).
-          // Faqat kelgan maydon ko'rsatiladi.
-          if (item.cashbackAmount != null || item.cashbackPercent != null)
+          // Faqat kelgan maydon ko'rsatiladi; bepul qatorda yo'q.
+          if (!item.free &&
+              (item.cashbackAmount != null || item.cashbackPercent != null))
             Padding(
               padding: const EdgeInsets.only(top: 2),
               child: Text(_cashbackText(context), style: muted),
@@ -1019,6 +1074,7 @@ class _LineRow extends StatelessWidget {
   String _lineText(BuildContext context) {
     final qty = _qty(item.qty);
     final unit = item.uomName;
+    if (item.free) return unit == null ? qty : '$qty $unit';
     final price = _money(item.unitPrice, currencyId);
     return unit == null ? '$qty × $price' : '$qty $unit × $price';
   }

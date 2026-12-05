@@ -130,7 +130,8 @@ MockClientHandler _handler(
     final detail = RegExp(r'^/eshop/orders/(\d+)$').firstMatch(path);
     if (detail != null) {
       final id = int.parse(detail.group(1)!);
-      return onDetail?.call(id) ?? _json(_order(id: id, number: 'SO-1', status: 'ACCEPTED'));
+      return onDetail?.call(id) ??
+          _json(_order(id: id, number: 'SO-1', status: 'ACCEPTED'));
     }
     final pdf = RegExp(r'^/eshop/mixed-invoice/(\d+)/print$').firstMatch(path);
     if (pdf != null) {
@@ -154,7 +155,6 @@ Future<OrdersApi> _makeApi(MockClientHandler handler) async {
 Future<void> _show(WidgetTester tester, OrdersApi api) {
   return tester.pumpWidget(_wrapped(EshopOrdersPage(api: api)));
 }
-
 
 /// Ekranlar `MySettings` ni o'qiydi (demo akkaunt qoidasi, Q127), shuning
 /// uchun testlar ham uni beradi — ilovadagi kabi.
@@ -299,9 +299,10 @@ void main() {
   testWidgets('pastga tortish 0-sahifani qayta so\'raydi', (tester) async {
     final calls = <_Call>[];
     final api = await _makeApi(
-      _handler(calls, onList: (_, __) => _page([
-            _order(id: 1, number: 'SO-009012', status: 'ACCEPTED'),
-          ])),
+      _handler(calls,
+          onList: (_, __) => _page([
+                _order(id: 1, number: 'SO-009012', status: 'ACCEPTED'),
+              ])),
     );
 
     await _show(tester, api);
@@ -329,7 +330,9 @@ void main() {
         if (call.page == '0') {
           return _page([
             for (var i = 0; i < 20; i++)
-              _order(id: i, number: 'SO-1${i.toString().padLeft(2, '0')}',
+              _order(
+                  id: i,
+                  number: 'SO-1${i.toString().padLeft(2, '0')}',
                   status: 'ACCEPTED'),
           ]);
         }
@@ -438,6 +441,144 @@ void main() {
     expect(find.text('Nivea krem'), findsOneWidget);
     expect(find.text('2 kor × 126 UZS'), findsOneWidget);
     expect(find.text('252 UZS'), findsNWidgets(2));
+  });
+
+  Future<void> openDetail(
+    WidgetTester tester,
+    Map<String, Object?> order,
+  ) async {
+    final api = await _makeApi(
+      _handler(
+        <_Call>[],
+        onList: (_, __) => _page([
+          _order(id: 42, number: 'SO-009012', status: 'ACCEPTED'),
+        ]),
+        onDetail: (id) => _json(order),
+      ),
+    );
+    await _show(tester, api);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('SO-009012'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('free qator — Бесплатно, summa yo\'q', (tester) async {
+    await openDetail(
+      tester,
+      _order(
+        id: 42,
+        number: 'SO-009012',
+        status: 'ACCEPTED',
+        total: 252,
+        items: [
+          _item(),
+          {
+            ..._item(
+              productId: 8,
+              name: 'Sovga krem',
+              qty: 1,
+              unitPrice: 99,
+              amount: 99,
+            ),
+            'free': true,
+            'amountTotal': 0,
+            'discountAmount': 0,
+            'cashbackPercent': 5,
+            'cashbackAmount': 5,
+          },
+        ],
+      ),
+    );
+
+    expect(find.text('Sovga krem'), findsOneWidget);
+    expect(find.text('🎁 Bepul'), findsOneWidget);
+    expect(find.text('1 kor'), findsOneWidget);
+    expect(find.textContaining('99'), findsNothing);
+    expect(find.textContaining('0 UZS'), findsNothing);
+    // Bepul qatorda keshbek yo'q.
+    expect(find.textContaining('5%'), findsNothing);
+  });
+
+  testWidgets('chegirmali qator — amountTotal', (tester) async {
+    await openDetail(
+      tester,
+      _order(
+        id: 42,
+        number: 'SO-009012',
+        status: 'ACCEPTED',
+        total: 200,
+        items: [
+          {
+            ..._item(),
+            'discountAmount': 52,
+            'amountTotal': 200,
+          },
+        ],
+      ),
+    );
+
+    expect(find.text('2 kor × 126 UZS'), findsOneWidget);
+    expect(find.text('Aksiya chegirmasi: 52 UZS'), findsOneWidget);
+    // Qator + sarlavha jami.
+    expect(find.text('200 UZS'), findsNWidgets(2));
+    expect(find.text('252 UZS'), findsNothing);
+  });
+
+  testWidgets('promotions ro\'yxati tafsilotda', (tester) async {
+    await openDetail(
+      tester,
+      _order(
+        id: 42,
+        number: 'SO-009012',
+        status: 'ACCEPTED',
+        items: [_item()],
+        extra: {
+          'promotions': [
+            {
+              'promotionId': 1,
+              'name': '10 + 1 Krem',
+              'times': 1,
+              'giftEntitled': 1,
+              'giftQty': 1,
+              'value': 99,
+              'currencyId': 'UZS',
+            },
+            {
+              'promotionId': 2,
+              'name': 'Yozgi aksiya',
+              'times': 1,
+              'giftEntitled': 0,
+              'giftQty': 0,
+              'value': 0,
+            },
+          ],
+        },
+      ),
+    );
+
+    expect(find.text('10 + 1 Krem'), findsOneWidget);
+    expect(find.text('Yozgi aksiya'), findsOneWidget);
+    expect(find.text('Sizning foydangiz: 99 UZS'), findsOneWidget);
+    expect(find.textContaining('Sizning foydangiz'), findsOneWidget);
+  });
+
+  testWidgets('eski buyurtma — avvalgidek', (tester) async {
+    await openDetail(
+      tester,
+      _order(
+        id: 42,
+        number: 'SO-009012',
+        status: 'ACCEPTED',
+        total: 252,
+        items: [_item()],
+      ),
+    );
+
+    expect(find.text('2 kor × 126 UZS'), findsOneWidget);
+    expect(find.text('252 UZS'), findsNWidgets(2));
+    expect(find.textContaining('Aksiya chegirmasi'), findsNothing);
+    expect(find.textContaining('Sizning foydangiz'), findsNothing);
+    expect(find.textContaining('🎁'), findsNothing);
   });
 
   testWidgets('uomName yo\'q qatorda birliksiz qty x narx chiqadi',
