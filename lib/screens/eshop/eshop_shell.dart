@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../api/auth_api.dart';
 import '../../api/dashboard_api.dart';
+import '../../api/promotions_api.dart';
 import '../../core/api_config.dart';
 import '../../api/catalog_api.dart';
 import '../../core/cart_store.dart';
@@ -13,6 +14,8 @@ import '../../core/l10n.dart';
 import '../../core/catalog_store.dart';
 import '../../core/eshop_runtime.dart';
 import '../../core/mysettings.dart';
+import '../../core/promotion_cart_controller.dart';
+import '../../core/promotions_store.dart';
 import '../../core/sales_hold_store.dart';
 import '../../core/session.dart';
 import 'eshop_cart_page.dart';
@@ -92,6 +95,13 @@ class _EshopShellState extends State<EshopShell> with WidgetsBindingObserver {
   /// qursa, katalog ikki marta yuklanardi.
   CatalogStore? _catalog;
   bool _ownsCatalog = false;
+
+  /// Aksiyalar keshi va savatdagi aksiya hisobi: katalog bilan bir joyda
+  /// quriladi, savat sahifasiga beriladi. Hisob savat sahifasi ochilganda
+  /// (`activate`) boshlanadi — bu yerda so'rov ketmaydi.
+  PromotionsStore? _promotionsStore;
+  PromotionCartController? _promotions;
+  Eshop? _eshop;
 
   /// Mijoz blokdami — asosiy ekran, savat va checkout shuni o'qiydi. Profil
   /// ilova ochilganda va fondan qaytganda qayta o'qiladi: ofis blokni web'da
@@ -235,6 +245,27 @@ class _EshopShellState extends State<EshopShell> with WidgetsBindingObserver {
       _catalog = CatalogStore(CatalogApi(eshop.client));
       _ownsCatalog = true;
     });
+    _eshop = eshop;
+    _ensurePromotions();
+  }
+
+  /// Savat va API tayyor bo'lgach aksiya saqlagichi va hisobchisini quradi.
+  void _ensurePromotions() {
+    final cart = _cart;
+    final eshop = _eshop;
+    if (_promotions != null || cart == null || eshop == null || !mounted) {
+      return;
+    }
+    final api = PromotionsApi(eshop.client);
+    final store = PromotionsStore(api);
+    setState(() {
+      _promotionsStore = store;
+      _promotions = PromotionCartController(
+        cart: cart,
+        api: api,
+        promotions: store,
+      );
+    });
   }
 
   Future<void> _bootstrap() async {
@@ -253,6 +284,7 @@ class _EshopShellState extends State<EshopShell> with WidgetsBindingObserver {
       _cart = store;
       _ownsCart = true;
     });
+    _ensurePromotions();
   }
 
   void _onCartChanged() {
@@ -265,6 +297,7 @@ class _EshopShellState extends State<EshopShell> with WidgetsBindingObserver {
     if (_ownsSalesHold) _salesHold?.dispose();
     _cart?.removeListener(_onCartChanged);
     if (_ownsCart) _cart?.dispose();
+    _promotions?.dispose();
     if (_ownsCatalog) _catalog?.dispose();
     super.dispose();
   }
@@ -334,6 +367,8 @@ class _EshopShellState extends State<EshopShell> with WidgetsBindingObserver {
           // Savat keshbek foizini katalogdan o'qiydi — qator bilan birga
           // saqlamaydi, chunki foizga bugungi kampaniya ulushi kiradi.
           catalogStore: _catalog,
+          promotions: _promotions,
+          promotionsStore: _promotionsStore,
         );
       case _Tab.chat:
         return const EshopChatPage();

@@ -2,6 +2,11 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_djolis/api/catalog_api.dart';
+import 'package:flutter_djolis/api/promotions_api.dart';
+import 'package:flutter_djolis/core/promotion_cart_controller.dart';
+import 'package:flutter_djolis/core/promotions_store.dart';
+import 'package:flutter_djolis/models/promotion_evaluation.dart';
+import 'package:flutter_djolis/screens/eshop/eshop_promotion_panel.dart';
 import 'package:flutter_djolis/core/cart_store.dart';
 import 'package:flutter_djolis/core/catalog_store.dart';
 import 'package:flutter_djolis/core/sales_hold_store.dart';
@@ -79,6 +84,7 @@ Future<void> pumpPage(
   void Function(BuildContext context)? onCheckout,
   CatalogStore? catalogStore,
   SalesHoldStore? salesHold,
+  PromotionCartController? promotions,
 }) async {
   await tester.pumpWidget(localizedApp(
     home: EshopCartPage(
@@ -86,10 +92,64 @@ Future<void> pumpPage(
       onCheckout: onCheckout,
       catalogStore: catalogStore,
       salesHold: salesHold,
+      promotions: promotions,
     ),
   ));
   await tester.pumpAndSettle();
 }
+
+/// Holatni test o'zi beradi; haqiqiy so'rov ketmaydi.
+class FakePromotions extends PromotionCartController {
+  FakePromotions._(CartStore cart, PromotionsApi api)
+      : super(cart: cart, api: api, promotions: PromotionsStore(api));
+
+  static Future<FakePromotions> make(CartStore cart) async {
+    final api = PromotionsApi(makeClient(
+      await loggedInSession(),
+      (req) async => http.Response('{}', 200),
+    ));
+    return FakePromotions._(cart, api);
+  }
+
+  PromotionCartStatus fakeStatus = PromotionCartStatus.ready;
+  PromotionEvaluation? fakeResult;
+  bool fakeFresh = true;
+  String? fakeNotice;
+  int activated = 0;
+  int deactivated = 0;
+
+  @override
+  PromotionCartStatus get status => fakeStatus;
+  @override
+  PromotionEvaluation? get result => fakeResult;
+  @override
+  bool get isFresh => fakeFresh;
+  @override
+  String? get notice => fakeNotice;
+  @override
+  void activate() => activated++;
+  @override
+  void deactivate() => deactivated++;
+  @override
+  void clearNotice() => fakeNotice = null;
+
+  void changed() => notifyListeners();
+}
+
+/// Bepul qator: Krem B (1002), narxi bor, lekin ekranda ko'rinmasligi kerak.
+CartLine giftLine({int productId = 1002}) => CartLine(
+      productId: productId,
+      name: 'Krem B',
+      uomId: 0,
+      uomName: 'dona',
+      factor: 1,
+      base: true,
+      qty: 1,
+      unitPrice: 5000,
+      currencyId: 'UZS',
+      promoRole: 'GIFT',
+      promoId: 31,
+    );
 
 /// Bitta mahsulotli katalog — savat keshbek foizini shundan o'qiydi.
 Future<CatalogStore> makeCatalog({double? cashbackPercent}) async {
@@ -397,7 +457,8 @@ void main() {
     expect(button.enabled, isFalse);
   });
 
-  testWidgets('mijoz blokda: banner telefon bilan, tugma o\'chadi; blok olinsa'
+  testWidgets(
+      'mijoz blokda: banner telefon bilan, tugma o\'chadi; blok olinsa'
       ' qaytadi (2026-12-03)', (tester) async {
     final store = await makeStore([packLine()]);
     var held = true;
@@ -458,8 +519,7 @@ void main() {
       expect(find.text('7%'), findsOneWidget);
     });
 
-    testWidgets('kompaniyada keshbek yo\'q — foiz chizilmaydi',
-        (tester) async {
+    testWidgets('kompaniyada keshbek yo\'q — foiz chizilmaydi', (tester) async {
       // `cashbackPercent` umuman kelmaydi (Q21).
       final store = await makeStore([packLine()]);
       final catalog = await makeCatalog();
@@ -476,6 +536,121 @@ void main() {
       await pumpPage(tester, store);
 
       expect(find.textContaining('%'), findsNothing);
+    });
+  });
+
+  group('aksiyalar', () {
+    testWidgets('sovg\'a qatori — Бесплатно, summa yo\'q', (tester) async {
+      final store = await makeStore([packLine(), giftLine()]);
+      final catalog = await makeCatalog(cashbackPercent: 3);
+      await pumpPage(tester, store, onCheckout: (_) {}, catalogStore: catalog);
+
+      expect(find.text('🎁 Bepul'), findsOneWidget);
+      expect(find.text('${_money.format(5000)} UZS'), findsNothing);
+      // Pullik qator hamon o'z summasini ko'rsatadi.
+      expect(find.text('${_money.format(288000)} UZS'), findsWidgets);
+      // Sovg'ani kamaytirish va o'chirish mumkin.
+      expect(delButton(1002, 0), findsOneWidget);
+      expect(decButton(1002, 0), findsOneWidget);
+    });
+
+    testWidgets('sovg\'a qatorida keshbek foizi yo\'q', (tester) async {
+      final store = await makeStore([
+        giftLine(productId: 1),
+      ]);
+      final catalog = await makeCatalog(cashbackPercent: 3);
+      await pumpPage(tester, store, catalogStore: catalog);
+
+      expect(find.text('3%'), findsNothing);
+    });
+
+    testWidgets('К оплате — evaluate totalAmount', (tester) async {
+      final store = await makeStore([packLine()]);
+      final promo = await FakePromotions.make(store);
+      promo.fakeResult = PromotionEvaluation.fromJson({
+        'subtotalAmount': 288000,
+        'discountAmount': 38000,
+        'totalAmount': 250000,
+        'currencyId': 'UZS',
+        'applied': [
+          {
+            'applied': {'promotionId': 31, 'value': 45000, 'currencyId': 'UZS'},
+            'text': 'x',
+          },
+        ],
+      });
+      await pumpPage(tester, store, onCheckout: (_) {}, promotions: promo);
+
+      expect(promo.activated, 1);
+      expect(find.text('To\'lov uchun'), findsOneWidget);
+      expect(find.text('${_money.format(250000)} UZS'), findsOneWidget);
+      expect(find.text('Aksiya chegirmasi'), findsOneWidget);
+      expect(find.text('${_money.format(38000)} UZS'), findsOneWidget);
+      expect(find.text('Sizning foydangiz'), findsOneWidget);
+      expect(find.text('${_money.format(45000)} UZS'), findsOneWidget);
+      // Yalpi summa endi pastki panelda yo'q (qator summasi bor, xolos).
+      expect(find.text('Buyurtma summasi'), findsNothing);
+    });
+
+    testWidgets('eskirgan natija — yalpi summa', (tester) async {
+      final store = await makeStore([packLine()]);
+      final promo = await FakePromotions.make(store);
+      promo.fakeFresh = false;
+      promo.fakeStatus = PromotionCartStatus.loading;
+      promo.fakeResult =
+          PromotionEvaluation.fromJson({'totalAmount': 1, 'currencyId': 'UZS'});
+      await pumpPage(tester, store, onCheckout: (_) {}, promotions: promo);
+
+      expect(find.text('To\'lov uchun'), findsNothing);
+      expect(find.text('${_money.format(1)} UZS'), findsNothing);
+    });
+
+    testWidgets('evaluate yiqildi — ≈ yalpi summa', (tester) async {
+      final store = await makeStore([packLine()]);
+      final promo = await FakePromotions.make(store);
+      promo.fakeStatus = PromotionCartStatus.failed;
+      promo.fakeFresh = false;
+      await pumpPage(tester, store, onCheckout: (_) {}, promotions: promo);
+
+      expect(find.text('≈ ${_money.format(288000)} UZS'), findsOneWidget);
+      expect(find.byType(EshopPromotionPanel), findsOneWidget);
+    });
+
+    testWidgets('eski server — avvalgi jami, panel yo\'q', (tester) async {
+      final store = await makeStore([packLine()]);
+      final promo = await FakePromotions.make(store);
+      promo.fakeStatus = PromotionCartStatus.unsupported;
+      promo.fakeFresh = false;
+      await pumpPage(tester, store, onCheckout: (_) {}, promotions: promo);
+
+      expect(find.text('${_money.format(288000)} UZS'), findsWidgets);
+      expect(find.textContaining('≈'), findsNothing);
+      expect(find.text('To\'lov uchun'), findsNothing);
+      expect(find.text('Aksiyalar'), findsNothing);
+    });
+
+    testWidgets('sahifa yopilganda deactivate', (tester) async {
+      final store = await makeStore([packLine()]);
+      final promo = await FakePromotions.make(store);
+      promo.fakeStatus = PromotionCartStatus.unsupported;
+      await pumpPage(tester, store, promotions: promo);
+      await tester.pumpWidget(const SizedBox());
+
+      expect(promo.deactivated, 1);
+    });
+
+    testWidgets('aksiya tugadi — snackbar', (tester) async {
+      final store = await makeStore([packLine()]);
+      final promo = await FakePromotions.make(store);
+      promo.fakeStatus = PromotionCartStatus.unsupported;
+      await pumpPage(tester, store, promotions: promo);
+
+      promo.fakeNotice = 'Aksiya tugadi';
+      promo.changed();
+      await tester.pump();
+
+      expect(find.text('Aksiya tugadi'), findsOneWidget);
+      expect(promo.notice, isNull);
     });
   });
 }

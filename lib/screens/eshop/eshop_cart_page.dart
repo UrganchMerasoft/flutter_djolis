@@ -8,8 +8,13 @@ import '../../core/api_config.dart';
 import '../../core/cart_store.dart';
 import '../../core/catalog_store.dart';
 import '../../core/l10n.dart';
+import '../../core/promotion_cart_controller.dart';
+import '../../core/promotions_store.dart';
 import '../../core/sales_hold_store.dart';
 import '../../models/cart_line.dart';
+import 'eshop_free_label.dart';
+import 'eshop_gift_picker.dart';
+import 'eshop_promotion_panel.dart';
 import 'eshop_sales_hold_banner.dart';
 import 'eshop_theme.dart';
 import '../../core/currency.dart';
@@ -29,6 +34,8 @@ class EshopCartPage extends StatefulWidget {
     this.onCheckout,
     this.catalogStore,
     this.salesHold,
+    this.promotions,
+    this.promotionsStore,
   });
 
   /// Testlar o'z store'ini beradi; `null` bo'lsa [SharedPreferences] ustida
@@ -56,6 +63,13 @@ class EshopCartPage extends StatefulWidget {
   /// o'sha savat darhol yuboriladi.
   final SalesHoldStore? salesHold;
 
+  /// Savatdagi aksiya hisobi. `null` (yoki eski server — `unsupported`) bo'lsa
+  /// ekran avvalgidek: panel ham, "К оплате" ham yo'q.
+  final PromotionCartController? promotions;
+
+  /// Sovg'a tanlash oynasi uchun aksiyalar keshi.
+  final PromotionsStore? promotionsStore;
+
   @override
   State<EshopCartPage> createState() => _EshopCartPageState();
 }
@@ -71,6 +85,8 @@ class _EshopCartPageState extends State<EshopCartPage> {
   void initState() {
     super.initState();
     widget.salesHold?.addListener(_onStoreChanged);
+    widget.promotions?.addListener(_onPromotionsChanged);
+    widget.promotions?.activate();
     final injected = widget.store;
     if (injected != null) {
       _attach(injected, owns: false);
@@ -102,6 +118,24 @@ class _EshopCartPageState extends State<EshopCartPage> {
       oldWidget.salesHold?.removeListener(_onStoreChanged);
       widget.salesHold?.addListener(_onStoreChanged);
     }
+    if (oldWidget.promotions != widget.promotions) {
+      oldWidget.promotions?.removeListener(_onPromotionsChanged);
+      oldWidget.promotions?.deactivate();
+      widget.promotions?.addListener(_onPromotionsChanged);
+      widget.promotions?.activate();
+    }
+  }
+
+  /// Aksiya holati o'zgardi: jami qayta chiziladi; bir martalik xabar
+  /// (masalan aksiya tugadi) bo'lsa snackbar bilan ko'rsatiladi.
+  void _onPromotionsChanged() {
+    if (!mounted) return;
+    setState(() {});
+    final promo = widget.promotions;
+    final notice = promo?.notice;
+    if (promo == null || notice == null || notice.isEmpty) return;
+    promo.clearNotice();
+    _snack(notice);
   }
 
   void _onStoreChanged() {
@@ -111,6 +145,8 @@ class _EshopCartPageState extends State<EshopCartPage> {
   @override
   void dispose() {
     widget.salesHold?.removeListener(_onStoreChanged);
+    widget.promotions?.removeListener(_onPromotionsChanged);
+    widget.promotions?.deactivate();
     final store = _store;
     if (store != null) {
       store.removeListener(_onStoreChanged);
@@ -123,7 +159,8 @@ class _EshopCartPageState extends State<EshopCartPage> {
   Widget build(BuildContext context) {
     final store = _store;
     return EshopScaffold(
-      appBar: eshopAppBar(context, title: tr(context, 'home_card'), centerTitle: true),
+      appBar: eshopAppBar(context,
+          title: tr(context, 'home_card'), centerTitle: true),
       // Store hali qurilmagan (prefs kutilyapti) — foydalanuvchi uchun bu ham
       // yuklanish.
       body: store == null
@@ -138,6 +175,7 @@ class _EshopCartPageState extends State<EshopCartPage> {
               lineCount: store.lineCount,
               total: store.total,
               currencyId: store.currencyId,
+              promotions: widget.promotions,
               onCheckout: widget.onCheckout == null ||
                       (widget.salesHold?.onHold ?? false)
                   ? null
@@ -150,14 +188,17 @@ class _EshopCartPageState extends State<EshopCartPage> {
     final lines = store.lines;
     // Banner ro'yxatning birinchi elementi — qatorlar bilan birga suriladi.
     final banner = widget.salesHold?.onHold ?? false;
+    final promo = widget.promotions;
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-      itemCount: lines.length + (banner ? 1 : 0),
+      itemCount: lines.length + (banner ? 1 : 0) + (promo == null ? 0 : 1),
       itemBuilder: (context, index) {
         if (banner) {
           if (index == 0) return SalesHoldBanner(store: widget.salesHold);
           index -= 1;
         }
+        // Panel qatorlar ostida (spec §10).
+        if (index == lines.length) return _panel(store, promo!);
         final line = lines[index];
         return Padding(
           padding: const EdgeInsets.only(bottom: 12),
@@ -165,13 +206,30 @@ class _EshopCartPageState extends State<EshopCartPage> {
             // Kalit mahsulot+birlikdan: qator o'chganda Flutter qolgan
             // qatorlarning holatini (kiritilayotgan miqdorni) aralashtirib
             // yubormasligi kerak.
-            key: ValueKey('cart-row-${line.productId}-${line.uomId}'),
+            key: ValueKey(
+                'cart-row-${line.productId}-${line.uomId}${line.isGift ? '-gift-${line.promoId}' : ''}'),
             line: line,
             step: stepForLine(line),
             onQty: (qty) => _setQty(line, qty),
             onDelete: () => _delete(store, line),
             cashbackPercent: _cashbackPercent(line.productId),
           ),
+        );
+      },
+    );
+  }
+
+  Widget _panel(CartStore store, PromotionCartController promo) {
+    return EshopPromotionPanel(
+      controller: promo,
+      onPickGift: (due) {
+        final promotions = widget.promotionsStore;
+        if (promotions == null) return;
+        showGiftPicker(
+          context,
+          due: due,
+          promotions: promotions,
+          cart: store,
         );
       },
     );
@@ -249,11 +307,11 @@ class _EshopCartPageState extends State<EshopCartPage> {
     }
 
     await store.remove(
-        line.productId,
-        line.uomId,
-        promoRole: line.promoRole,
-        promoId: line.promoId,
-      );
+      line.productId,
+      line.uomId,
+      promoRole: line.promoRole,
+      promoId: line.promoId,
+    );
     if (!mounted) return;
     _snack(
       trp(context, 'cart_line_removed', {'name': line.name}),
@@ -475,7 +533,7 @@ class _LineRowState extends State<_LineRow> {
               const Spacer(),
               // Keshbek faqat foiz: summani server buyurtma saqlanganda
               // hisoblaydi, savat uchun bunday son hali yo'q (N23).
-              if (widget.cashbackPercent != null) ...[
+              if (!line.isGift && widget.cashbackPercent != null) ...[
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -506,22 +564,25 @@ class _LineRowState extends State<_LineRow> {
                 const SizedBox(width: 8),
               ],
               // Qator summasi eski ekrandagidek to'q rangli belgida.
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).primaryColor,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  _withCurrency(_formatMoney(line.amount), line.currencyId),
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
+              if (line.isGift)
+                const EshopFreeLabel()
+              else
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).primaryColor,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    _withCurrency(_formatMoney(line.amount), line.currencyId),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
         ],
@@ -556,7 +617,7 @@ class _LineRowState extends State<_LineRow> {
                 ),
           ),
         ),
-        Text(price, style: style),
+        if (!line.isGift) Text(price, style: style),
         if (!line.base)
           Text('1 ${line.uomName} = ${formatQty(line.factor)}', style: style),
       ],
@@ -691,7 +752,11 @@ class _TotalsBar extends StatelessWidget {
     required this.total,
     required this.currencyId,
     required this.onCheckout,
+    this.promotions,
   });
+
+  /// Aksiya hisobi; `null` — avvalgi ko'rinish.
+  final PromotionCartController? promotions;
 
   final int lineCount;
 
@@ -705,8 +770,34 @@ class _TotalsBar extends StatelessWidget {
   final String? currencyId;
   final VoidCallback? onCheckout;
 
+  /// Aksiya qatori: yorliq va summa (server hisobi, telefonda hisoblanmaydi).
+  Widget _extraRow(BuildContext context, String label, double amount,
+      String? currency, Color? color) {
+    final style = Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: color ?? Colors.grey.shade700,
+        );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label, style: style),
+        const SizedBox(width: 6),
+        Text(_withCurrency(_formatMoney(amount), currency),
+            style: style?.copyWith(fontWeight: FontWeight.w600)),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final promo = promotions;
+    // Faqat joriy savatga tegishli hisob ko'rsatiladi (`isFresh`): eskirgan
+    // yoki yiqilgan natijadagi summa ustiga "К оплате" yozilmaydi.
+    final fresh =
+        promo != null && promo.isFresh && promo.result?.totalAmount != null
+            ? promo.result
+            : null;
+    final approximate =
+        fresh == null && promo?.status == PromotionCartStatus.failed;
     // Panel ham devor qog'ozi ustida turadi: eski ekranlardagi oq `0.4`
     // pastki panel (`EshopBottomBar` o'zi `SafeArea` qo'yadi).
     return EshopBottomBar(
@@ -728,7 +819,9 @@ class _TotalsBar extends StatelessWidget {
                     Text(
                       // `gl_summa_ord` oxirida ikki nuqta bor
                       // ("Buyurtma summasi:"), bu yerda esa u ortiqcha.
-                      tr(context, 'cart_total_label'),
+                      fresh != null
+                          ? tr(context, 'promo_to_pay')
+                          : tr(context, 'cart_total_label'),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: Colors.grey.shade700,
                           ),
@@ -737,12 +830,22 @@ class _TotalsBar extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  _withCurrency(_formatMoney(total), currencyId),
+                  fresh != null
+                      ? _withCurrency(
+                          _formatMoney(fresh.totalAmount!), fresh.currencyId)
+                      : '${approximate ? '≈ ' : ''}'
+                          '${_withCurrency(_formatMoney(total), currencyId)}',
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w700,
                         color: Theme.of(context).primaryColor,
                       ),
                 ),
+                if (fresh != null && (fresh.discountAmount ?? 0) > 0)
+                  _extraRow(context, tr(context, 'promo_discount'),
+                      fresh.discountAmount!, fresh.currencyId, null),
+                if (fresh != null && fresh.benefit > 0)
+                  _extraRow(context, tr(context, 'promo_benefit'),
+                      fresh.benefit, fresh.currencyId, Colors.green.shade800),
                 Text(
                   trp(context, 'cart_line_count', {'count': lineCount}),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -796,7 +899,6 @@ final NumberFormat _fractionalMoney = NumberFormat('#,##0.00', 'ru');
 String _formatMoney(double value) => value == value.roundToDouble()
     ? _wholeMoney.format(value)
     : _fractionalMoney.format(value);
-
 
 /// Savat qataridagi mahsulot surati — katalogdagi uya bilan bir xil.
 class _Thumbnail extends StatelessWidget {
