@@ -23,6 +23,21 @@ const _fullOrder = '''
 
 /// Nullable bo'lishi mumkin bo'lgan hamma maydon yo'q: faqat `id`, `status`,
 /// `items` va `invoiceIds`.
+const _orderWithPromo = '''
+{"id":9013,"status":"ACCEPTED","totalAmount":252.00,"promotionId":31,
+ "promotions":[{"promotionId":31,"code":"AK-10+1","name":"10 ta olsangiz 1 ta bepul",
+   "times":1,"giftEntitled":1,"giftQty":1,"value":10.50,"currencyId":"UZS"}],
+ "promotionAdjustments":[{"key":1,"productId":1002,"kind":"GIFT_TRIMMED","promoId":31,
+   "before":2,"after":1,"reason":"CUSTOMER_LIMIT_REACHED",
+   "text":"Sovg'a 2 dan 1 donagacha kamaytirildi"}],
+ "items":[
+  {"productId":1001,"qty":2,"unitPrice":126.00,"amount":252.00,"uomId":902,
+   "promoRole":null,"promoId":null,"free":false,"discountAmount":0,"amountTotal":252.00},
+  {"productId":1002,"qty":1,"unitPrice":10.50,"amount":10.50,"uomName":"dona",
+   "promoRole":"GIFT","promoId":31,"free":true,"discountAmount":10.50,"amountTotal":0}],
+ "invoiceIds":[]}
+''';
+
 const _bareOrder = '{"id":9013,"status":"DRAFT","items":[],"invoiceIds":[]}';
 
 void main() {
@@ -247,6 +262,35 @@ void main() {
   });
 
   group('EshopOrder', () {
+    test('buyurtma: eski JSON — promotions bo\'sh, free false, payable == amount', () {
+      final o = EshopOrder.fromJson(_json(_fullOrder));
+      expect(o.promotionId, isNull);
+      expect(o.promotions, isEmpty);
+      expect(o.promotionAdjustments, isEmpty);
+      final item = o.items.single;
+      expect(item.free, isFalse);
+      expect(item.promoRole, isNull);
+      expect(item.promoId, isNull);
+      expect(item.amountTotal, isNull);
+      expect(item.payable, 252000);
+    });
+
+    test('buyurtma: spec §2 javobi', () {
+      final o = EshopOrder.fromJson(_json(_orderWithPromo));
+      expect(o.promotionId, 31);
+      expect(o.promotions.single.giftQty, 1);
+      expect(o.promotions.single.value, 10.50);
+      expect(o.promotions.single.currencyId, 'UZS');
+      expect(o.promotionAdjustments.single.reason, 'CUSTOMER_LIMIT_REACHED');
+      expect(o.items[0].free, isFalse);
+      expect(o.items[0].payable, 252);
+      expect(o.items[1].free, isTrue);
+      expect(o.items[1].promoRole, 'GIFT');
+      expect(o.items[1].promoId, 31);
+      expect(o.items[1].discountAmount, 10.50);
+      expect(o.items[1].payable, 0);
+    });
+
     test('to\'liq javobni o\'qiydi (§12)', () {
       final o = EshopOrder.fromJson(_json(_fullOrder));
 

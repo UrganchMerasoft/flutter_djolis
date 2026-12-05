@@ -1,4 +1,51 @@
 import '../core/parsing.dart';
+import 'promotion_evaluation.dart';
+
+/// `EshopOrderOutDTO.promotions[]`: buyurtma aksiyadan nima olgani.
+///
+/// Buyurtmaga ergashadi: ofis tahrirlasa yoki bekor qilsa, keyingi yuklashda
+/// yangi holat keladi.
+class OrderPromotion {
+  const OrderPromotion({
+    required this.promotionId,
+    required this.times,
+    required this.giftEntitled,
+    required this.giftQty,
+    required this.value,
+    this.code,
+    this.name,
+    this.currencyId,
+  });
+
+  final int promotionId;
+  final String? code;
+  final String? name;
+  final int times;
+
+  /// Baza birligida: topilgan / bepul qatorlardagi.
+  final double giftEntitled;
+  final double giftQty;
+
+  /// [currencyId] dagi qiymat.
+  final double value;
+  final String? currencyId;
+
+  static OrderPromotion? tryParse(Object? raw) {
+    if (raw is! Map<String, dynamic>) return null;
+    final id = parseIntField(raw['promotionId']);
+    if (id == null) return null;
+    return OrderPromotion(
+      promotionId: id,
+      code: parseNonBlank(raw['code']),
+      name: parseNonBlank(raw['name']),
+      times: parseIntField(raw['times']) ?? 0,
+      giftEntitled: parseMoney(raw['giftEntitled']) ?? 0,
+      giftQty: parseMoney(raw['giftQty']) ?? 0,
+      value: parseMoney(raw['value']) ?? 0,
+      currencyId: parseNonBlank(raw['currencyId']),
+    );
+  }
+}
 
 /// `EshopOrderOutDTO.items[]` elementi (§12) — buyurtmaning bitta qatori.
 ///
@@ -18,7 +65,29 @@ class EshopOrderItem {
     this.uomName,
     this.cashbackPercent,
     this.cashbackAmount,
+    this.promoRole,
+    this.promoId,
+    this.free = false,
+    this.discountAmount,
+    this.amountTotal,
   });
+
+  /// `GIFT` / `DISCOUNT` / `null` (oddiy qator).
+  final String? promoRole;
+  final int? promoId;
+
+  /// Bepul qator: narx va summa ko'rsatilmaydi. Yo'q/null (eski buyurtma) —
+  /// `false`.
+  final bool free;
+
+  /// Qatorning chegirmasi (aksiya yoki ofis).
+  final double? discountAmount;
+
+  /// `amount − discountAmount`; bepul qatorda `0`.
+  final double? amountTotal;
+
+  /// Mijoz to'laydigan summa; eski javobda `amountTotal` yo'q — [amount].
+  double? get payable => amountTotal ?? amount;
 
   final int productId;
   final String? productCode;
@@ -42,6 +111,11 @@ class EshopOrderItem {
         uomName: parseNonBlank(json['uomName']),
         cashbackPercent: parseMoney(json['cashbackPercent']),
         cashbackAmount: parseMoney(json['cashbackAmount']),
+        promoRole: parseNonBlank(json['promoRole']),
+        promoId: parseIntField(json['promoId']),
+        free: parseFlag(json['free']),
+        discountAmount: parseMoney(json['discountAmount']),
+        amountTotal: parseMoney(json['amountTotal']),
       );
 
   /// Ro'yxat uchun: qatorni o'qiydi, o'qib bo'lmasa `null` (exception yo'q).
@@ -93,7 +167,21 @@ class EshopOrder {
     this.cashbackCurrencyId,
     this.cashbackAmount,
     this.cashbackHoldAmount,
+    this.promotionId,
+    this.promotions = const [],
+    this.promotionAdjustments = const [],
   });
+
+  /// Buyurtma aksiya kartochkasidan berilgan bo'lsa — shu aksiya; oddiy
+  /// savatda `null`.
+  final int? promotionId;
+
+  /// Buyurtma olgan aksiyalar; hech qachon `null`.
+  final List<OrderPromotion> promotions;
+
+  /// Faqat `POST /eshop/orders` javobida: server bepul qatorlarni qisqartirdi,
+  /// olib tashladi yoki qo'shdi. Ro'yxat/tafsilot/replayda `[]`.
+  final List<PromotionAdjustment> promotionAdjustments;
 
   final int id;
 
@@ -237,6 +325,20 @@ class EshopOrder {
       cashbackCurrencyId: parseNonBlank(json['cashbackCurrencyId']),
       cashbackAmount: parseMoney(json['cashbackAmount']),
       cashbackHoldAmount: parseMoney(json['cashbackHoldAmount']),
+      promotionId: parseIntField(json['promotionId']),
+      promotions: _parseList(json['promotions'], OrderPromotion.tryParse),
+      promotionAdjustments: _parseList(
+        json['promotionAdjustments'],
+        PromotionAdjustment.tryParse,
+      ),
     );
   }
+}
+
+List<T> _parseList<T>(Object? raw, T? Function(Object?) parse) {
+  if (raw is! List) return const [];
+  return [
+    for (final e in raw)
+      if (parse(e) case final T v) v,
+  ];
 }
