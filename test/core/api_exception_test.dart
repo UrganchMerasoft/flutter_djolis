@@ -236,4 +236,39 @@ void main() {
       expect(e.detail, 'x"y\\z{');
     });
   });
+
+  group('aksiya xatolari', () {
+    ApiException make(int status, String body) =>
+        ApiException.fromResponse(status, body);
+
+    test('isEndpointMissing: faqat kodsiz 404', () {
+      expect(make(404, '').isEndpointMissing, isTrue);
+      expect(
+          make(404, '{"errorCode":"ESHOP_PROMOTION_NOT_AVAILABLE"}')
+              .isEndpointMissing,
+          isFalse);
+      expect(make(404, '{"businessRule":"X"}').isEndpointMissing, isFalse);
+      expect(make(409, '').isEndpointMissing, isFalse);
+    });
+
+    test('isPromotionNotAvailable', () {
+      expect(
+          make(404, '{"errorCode":"ESHOP_PROMOTION_NOT_AVAILABLE"}')
+              .isPromotionNotAvailable,
+          isTrue);
+      expect(make(404, '').isPromotionNotAvailable, isFalse);
+    });
+
+    test('isPromotionGone: ENDED va NOT_FOR_CUSTOMER', () {
+      expect(
+          make(409, '{"businessRule":"ESHOP_PROMOTION_ENDED"}').isPromotionGone,
+          isTrue);
+      expect(
+          make(409, '{"businessRule":"ESHOP_PROMOTION_NOT_FOR_CUSTOMER"}')
+              .isPromotionGone,
+          isTrue);
+      expect(make(409, '{"businessRule":"ESHOP_NO_PRICE"}').isPromotionGone,
+          isFalse);
+    });
+  });
 }

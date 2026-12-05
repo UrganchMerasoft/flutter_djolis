@@ -143,6 +143,49 @@ void main() {
   });
 
   group('create — so\'rov tanasi', () {
+    test('create: promotionId va sovg\'a maydonlari tanaga tushadi', () async {
+      late http.BaseRequest seen;
+      final api = await _api((req) async {
+        seen = req;
+        return http.Response(_created, 201);
+      });
+
+      await api.create(
+        clientRequestId: 'f1a2b3c4-0000-4000-8000-000000000009',
+        paymentMethod: 'CARD',
+        promotionId: 31,
+        items: [
+          {'productId': 4410, 'qty': 2, 'uomId': 3},
+          {'productId': 4411, 'qty': 1, 'promoRole': 'GIFT', 'promoId': 31},
+        ],
+      );
+
+      final body = _body(seen);
+      expect(body['promotionId'], 31);
+      expect(body['items'], [
+        {'productId': 4410, 'qty': 2, 'uomId': 3},
+        {'productId': 4411, 'qty': 1, 'promoRole': 'GIFT', 'promoId': 31},
+      ]);
+    });
+
+    test('create: promotionId berilmasa tanada kalit yo\'q', () async {
+      late http.BaseRequest seen;
+      final api = await _api((req) async {
+        seen = req;
+        return http.Response(_created, 201);
+      });
+
+      await api.create(
+        clientRequestId: 'f1a2b3c4-0000-4000-8000-000000000010',
+        paymentMethod: 'CARD',
+        items: [
+          {'productId': 4410, 'qty': 2},
+        ],
+      );
+
+      expect(_body(seen).containsKey('promotionId'), isFalse);
+    });
+
     test('minimal buyurtma: faqat shart maydonlar ketadi', () async {
       late http.BaseRequest seen;
       final api = await _api((req) async {

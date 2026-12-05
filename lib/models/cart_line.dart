@@ -28,6 +28,8 @@ class CartLine {
     this.currencyId,
     this.stock,
     this.imageUrl,
+    this.promoRole,
+    this.promoId,
   });
 
   /// `items[].productId` — serverga ketadigan yagona majburiy identifikator.
@@ -73,6 +75,28 @@ class CartLine {
   /// Qoldiq **baza birliklarida**, savatga qo'shilgan paytdagi snapshot
   /// (server qoldiqni so'rov paytida hisoblaydi, keshi yo'q — Q122).
   final double? stock;
+
+  /// Aksiya qatori roli: `'GIFT'` — bepul qator, `null` — oddiy qator.
+  final String? promoRole;
+
+  /// Bepul qator qaysi aksiyaniki (`promoRole == 'GIFT'` bilan birga).
+  final int? promoId;
+
+  /// Bu qator aksiyaning bepul tovarimi.
+  bool get isGift => promoRole == 'GIFT';
+
+  /// Buyurtma / `evaluate` qatori: `productId`, `qty`, `uomId` (faqat baza
+  /// birligi bo'lmaganda), `promoRole` va `promoId` (faqat sovg'ada). Narx
+  /// yuborilmaydi (§8.1).
+  Map<String, Object> toOrderItem() => <String, Object>{
+        'productId': productId,
+        'qty': qty,
+        if (!base) 'uomId': uomId,
+        if (isGift) ...{
+          'promoRole': promoRole!,
+          if (promoId != null) 'promoId': promoId!,
+        },
+      };
 
   /// Miqdorning baza birliklaridagi qiymati: qoldiq tekshiruvi shu bilan
   /// solishtiriladi (§10).

@@ -43,7 +43,8 @@ class OrdersApi {
 
   final ApiClient _client;
 
-  /// So'rov tanasiga tushadigan qator maydonlari — **faqat shu uchtasi**.
+  /// So'rov tanasiga tushadigan qator maydonlari — **faqat shu beshtasi**
+  /// (`promoRole`, `promoId` — faqat sovg'a qatorida).
   ///
   /// Oq ro'yxat ataylab: `unitPrice` yuborilsa server uni e'tiborsiz
   /// qoldiradi (§8.1, §21.5), ya'ni narxni clientda hisoblab yuborish
@@ -52,7 +53,13 @@ class OrdersApi {
   /// aks holda tanada "server qabul qilmaydigan narx" paydo bo'lib, keyingi
   /// o'quvchi uni ishlayotgan deb o'ylardi. Legacy maydonlar (`payType`,
   /// `payedSumm`, `itogSumm`, …) ham shu sababdan o'tmaydi.
-  static const List<String> _itemFields = ['productId', 'qty', 'uomId'];
+  static const List<String> _itemFields = [
+    'productId',
+    'qty',
+    'uomId',
+    'promoRole',
+    'promoId',
+  ];
 
   /// [list] bir sahifada so'raydigan maksimal buyurtma soni.
   ///
@@ -103,7 +110,7 @@ class OrdersApi {
   /// abadiy (Q120), shuning uchun yangi buyurtma har safar yangi UUID oladi.
   ///
   /// [items] elementi: `productId` (shart), `qty` (shart), `uomId` (faqat
-  /// baza birligi bo'lmaganda). Boshqa kalitlar tanaga tushmaydi
+  /// baza birligi bo'lmaganda), `promoRole`/`promoId` (faqat bepul qatorda). Boshqa kalitlar tanaga tushmaydi
   /// ([_itemFields] ga qarang) — xususan **`unitPrice` hech qachon
   /// yuborilmaydi**.
   ///
@@ -132,6 +139,7 @@ class OrdersApi {
     String? notes,
     String? creditUntilDate,
     String? paymentNotes,
+    int? promotionId,
   }) async {
     // Ikkisi ham serverda `400` bo'lardi, lekin so'rov ketmaydi: bo'sh savat
     // bilan "Buyurtma berish" bosilishi ilovaning o'z xatosi, mijozga esa
@@ -162,6 +170,9 @@ class OrdersApi {
     if (notes != null) body['notes'] = notes;
     if (creditUntilDate != null) body['creditUntilDate'] = creditUntilDate;
     if (paymentNotes != null) body['paymentNotes'] = paymentNotes;
+    // Faqat aksiya kartochkasidan boshlangan buyurtmada (§9.5); oddiy savatda
+    // kalit umuman yo'q.
+    if (promotionId != null) body['promotionId'] = promotionId;
 
     // `postObject` 2xx bo'lmagan hamma javobni [ApiException] qiladi, demak
     // bu yergacha yetgan javob **201 yoki 200**. Ikkisi ham muvaffaqiyat:

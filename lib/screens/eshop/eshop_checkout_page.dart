@@ -600,16 +600,10 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
     try {
       final order = await api.create(
         clientRequestId: clientRequestId,
-        // Qatorda **faqat** `productId`, `qty` va — baza birligi bo'lmaganda —
-        // `uomId`. Narx yuborilmaydi (§8.1).
-        items: [
-          for (final line in cart.lines)
-            <String, Object>{
-              'productId': line.productId,
-              'qty': line.qty,
-              if (!line.base) 'uomId': line.uomId,
-            },
-        ],
+        // Qatorda **faqat** `productId`, `qty`, `uomId` (baza birligi
+        // bo'lmaganda) va sovg'ada `promoRole`/`promoId`. Narx yuborilmaydi
+        // (§8.1).
+        items: [for (final line in cart.lines) line.toOrderItem()],
         paymentMethod: method,
         customerLocationId: locationId,
         deliveryDate: deliveryDate,

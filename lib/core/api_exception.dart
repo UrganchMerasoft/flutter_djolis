@@ -66,6 +66,24 @@ class ApiException implements Exception {
   /// katalogdan farq qilmay qoladi.
   bool get isNoRouteWarehouse => businessRule == 'ESHOP_NO_ROUTE_WAREHOUSE';
 
+  /// Endpoint hali deploy qilinmagan: kodsiz, biznes qoidasiz oddiy `404`
+  /// (framework javobi). Kodli `404` (masalan [isPromotionNotAvailable])
+  /// bundan farq qiladi.
+  bool get isEndpointMissing =>
+      status == 404 && errorCode == null && businessRule == null;
+
+  /// `404 ESHOP_PROMOTION_NOT_AVAILABLE`: aksiya kartochkasi ochilmaydi
+  /// (tugagan, to'xtatilgan, mijoz uchun emas). Kartochka tashlanadi, ro'yxat
+  /// qayta yuklanadi.
+  bool get isPromotionNotAvailable =>
+      errorCode == 'ESHOP_PROMOTION_NOT_AVAILABLE';
+
+  /// `409` — `promotionId` bilan `evaluate` yoki buyurtma: aksiya tugagan yoki
+  /// mijoz uchun emas. Sabab `businessRule` da (`errorCode` umumiy).
+  bool get isPromotionGone =>
+      businessRule == 'ESHOP_PROMOTION_ENDED' ||
+      businessRule == 'ESHOP_PROMOTION_NOT_FOR_CUSTOMER';
+
   static const Set<String> _known = {
     'status', 'message', 'errorCode', 'businessRule', 'detail',
     'violations', 'type', 'title', 'instance', 'module', 'timestamp', 'traceId',
