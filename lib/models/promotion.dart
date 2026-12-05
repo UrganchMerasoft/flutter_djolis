@@ -301,7 +301,7 @@ class PromotionDetail {
       promotion: promotion,
       description: parseNonBlank(json['description']),
       currencyId: parseNonBlank(json['currencyId']),
-      conditions: _parseList(json['conditions'], PromotionCondition.tryParse),
+      conditions: parseList(json['conditions'], PromotionCondition.tryParse),
       repeat: parseFlag(json['repeat']),
       maxTimesPerDocument: parseIntField(json['maxTimesPerDocument']),
       giftQty: parseMoney(json['giftQty']),
@@ -309,19 +309,11 @@ class PromotionDetail {
       giftProductIds: _intList(json['giftProductIds']),
       budgetGiftLeft: parseMoney(json['budgetGiftLeft']),
       budgetAmountLeft: parseMoney(json['budgetAmountLeft']),
-      products: _parseList(json['products'], PromotionProduct.tryParse),
+      products: parseList(json['products'], PromotionProduct.tryParse),
       productsTruncated: parseFlag(json['productsTruncated']),
-      files: _parseList(json['files'], PromotionFile.tryParse),
+      files: parseList(json['files'], PromotionFile.tryParse),
     );
   }
-}
-
-List<T> _parseList<T>(Object? raw, T? Function(Object?) parse) {
-  if (raw is! List) return const [];
-  return [
-    for (final e in raw)
-      if (parse(e) case final T v) v,
-  ];
 }
 
 List<int> _intList(Object? raw) {

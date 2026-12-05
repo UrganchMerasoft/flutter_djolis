@@ -167,4 +167,16 @@ void main() {
       expect(left, const Duration(hours: 24));
     });
   });
+
+  group('parseList', () {
+    test('ro\'yxat bo\'lmasa bo\'sh', () {
+      expect(parseList<int>(null, parseIntField), isEmpty);
+      expect(parseList<int>('x', parseIntField), isEmpty);
+      expect(parseList<int>({'a': 1}, parseIntField), isEmpty);
+    });
+
+    test('null qaytargan elementlar tashlanadi, tartib saqlanadi', () {
+      expect(parseList<int>([1, 'x', null, 3], parseIntField), [1, 3]);
+    });
+  });
 }

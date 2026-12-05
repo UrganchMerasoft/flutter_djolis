@@ -266,35 +266,23 @@ class ProductDetail {
     return ProductDetail(
       // Umumiy maydonlar ham xuddi shu map'da.
       item: Product.fromJson(json),
-      units: _parseList(json['units'], ProductUnit._tryParse),
-      images: _parseList(
+      units: parseList(json['units'], ProductUnit._tryParse),
+      images: parseList(
         json['images'],
         (raw) => raw is Map<String, dynamic> ? ProductImage.fromJson(raw) : null,
       ),
       // Butun son bo'lmagan id — tanib bo'lmaydigan mahsulot, tashlanadi.
-      similarProductIds: _parseList(json['similarProductIds'], _parseInt),
-      specs: _parseList(
+      similarProductIds: parseList(json['similarProductIds'], _parseInt),
+      specs: parseList(
         json['specs'],
         (raw) => raw is Map<String, dynamic> ? ProductSpec.fromJson(raw) : null,
       ),
       description: rawDescription is Map<String, dynamic>
           ? ProductDescription.fromJson(rawDescription)
           : null,
-      files: _parseList(json['files'], ProductFile._tryParse),
+      files: parseList(json['files'], ProductFile._tryParse),
     );
   }
-}
-
-/// JSON ro'yxatini o'qiydi: ro'yxat bo'lmasa bo'sh, [parse] `null` qaytargan
-/// elementlar tashlab yuboriladi.
-List<T> _parseList<T>(Object? raw, T? Function(Object? raw) parse) {
-  if (raw is! List) return const [];
-  final result = <T>[];
-  for (final element in raw) {
-    final parsed = parse(element);
-    if (parsed != null) result.add(parsed);
-  }
-  return result;
 }
 
 /// Butun sonni o'qiydi. Satr yoki kasrli son — `null`: id va o'lcham

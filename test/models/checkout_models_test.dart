@@ -21,8 +21,7 @@ const _fullOrder = '''
  "cashbackAmount":3780,"cashbackHoldAmount":0}
 ''';
 
-/// Nullable bo'lishi mumkin bo'lgan hamma maydon yo'q: faqat `id`, `status`,
-/// `items` va `invoiceIds`.
+/// Spec §2 javobi: aksiya maydonlari, bepul qator va tuzatish bilan.
 const _orderWithPromo = '''
 {"id":9013,"status":"ACCEPTED","totalAmount":252.00,"promotionId":31,
  "promotions":[{"promotionId":31,"code":"AK-10+1","name":"10 ta olsangiz 1 ta bepul",
@@ -38,6 +37,8 @@ const _orderWithPromo = '''
  "invoiceIds":[]}
 ''';
 
+/// Nullable bo'lishi mumkin bo'lgan hamma maydon yo'q: faqat `id`, `status`,
+/// `items` va `invoiceIds`.
 const _bareOrder = '{"id":9013,"status":"DRAFT","items":[],"invoiceIds":[]}';
 
 void main() {

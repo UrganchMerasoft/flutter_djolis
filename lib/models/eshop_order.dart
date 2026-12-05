@@ -326,19 +326,11 @@ class EshopOrder {
       cashbackAmount: parseMoney(json['cashbackAmount']),
       cashbackHoldAmount: parseMoney(json['cashbackHoldAmount']),
       promotionId: parseIntField(json['promotionId']),
-      promotions: _parseList(json['promotions'], OrderPromotion.tryParse),
-      promotionAdjustments: _parseList(
+      promotions: parseList(json['promotions'], OrderPromotion.tryParse),
+      promotionAdjustments: parseList(
         json['promotionAdjustments'],
         PromotionAdjustment.tryParse,
       ),
     );
   }
-}
-
-List<T> _parseList<T>(Object? raw, T? Function(Object?) parse) {
-  if (raw is! List) return const [];
-  return [
-    for (final e in raw)
-      if (parse(e) case final T v) v,
-  ];
 }

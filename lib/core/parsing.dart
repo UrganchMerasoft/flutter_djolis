@@ -119,3 +119,15 @@ int? parseIntField(Object? value) {
 /// `"true"` yoki `1` kabi qiymatlar `false` beradi — badge jimgina chizilib
 /// ketmasin.
 bool parseFlag(Object? value) => value is bool && value;
+
+/// JSON ro'yxatini o'qiydi: ro'yxat bo'lmasa bo'sh, [parse] `null` qaytargan
+/// (o'qib bo'lmagan) elementlar tashlab yuboriladi.
+List<T> parseList<T>(Object? raw, T? Function(Object? raw) parse) {
+  if (raw is! List) return const [];
+  final result = <T>[];
+  for (final element in raw) {
+    final parsed = parse(element);
+    if (parsed != null) result.add(parsed);
+  }
+  return result;
+}

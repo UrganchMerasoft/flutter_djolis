@@ -1,13 +1,5 @@
 import '../core/parsing.dart';
 
-List<T> _parseList<T>(Object? raw, T? Function(Object?) parse) {
-  if (raw is! List) return const [];
-  return [
-    for (final e in raw)
-      if (parse(e) case final T v) v,
-  ];
-}
-
 List<int> _intList(Object? raw) {
   if (raw is! List) return const [];
   return [
@@ -329,14 +321,14 @@ class PromotionEvaluation {
 
   factory PromotionEvaluation.fromJson(Map<String, dynamic> json) =>
       PromotionEvaluation(
-        applied: _parseList(json['applied'], AppliedPromotion.tryParse),
+        applied: parseList(json['applied'], AppliedPromotion.tryParse),
         notApplied:
-            _parseList(json['notApplied'], NotAppliedPromotion.tryParse),
-        hints: _parseList(json['hints'], PromotionHint.tryParse),
-        lines: _parseList(json['lines'], PromotionLineResult.tryParse),
+            parseList(json['notApplied'], NotAppliedPromotion.tryParse),
+        hints: parseList(json['hints'], PromotionHint.tryParse),
+        lines: parseList(json['lines'], PromotionLineResult.tryParse),
         adjustments:
-            _parseList(json['adjustments'], PromotionAdjustment.tryParse),
-        gifts: _parseList(json['gifts'], GiftDue.tryParse),
+            parseList(json['adjustments'], PromotionAdjustment.tryParse),
+        gifts: parseList(json['gifts'], GiftDue.tryParse),
         subtotalAmount: parseMoney(json['subtotalAmount']),
         discountAmount: parseMoney(json['discountAmount']),
         totalAmount: parseMoney(json['totalAmount']),
