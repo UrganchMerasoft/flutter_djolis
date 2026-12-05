@@ -62,6 +62,10 @@ class PromotionsStore extends ChangeNotifier {
       // availability va eski ro'yxat saqlanadi: vaqtincha xato bo'limni
       // yashirmasligi kerak.
       _error = e;
+    } catch (e) {
+      // Kutilmagan xato (masalan, o'qishdagi FormatException) ham tashqariga
+      // chiqmasligi kerak: forget() natijani kutmaydi.
+      _error = ApiException.serverFault('aksiyalar ro\'yxati o\'qilmadi: $e');
     }
     notifyListeners();
   }

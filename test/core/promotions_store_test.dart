@@ -1,5 +1,6 @@
 import 'package:flutter_djolis/api/promotions_api.dart';
 import 'package:flutter_djolis/core/promotions_store.dart';
+import 'package:flutter_djolis/models/promotion.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
@@ -23,6 +24,14 @@ Future<({PromotionsStore store, List<String> calls})> _make(
     return respond(req, calls.length);
   }));
   return (store: PromotionsStore(api), calls: calls);
+}
+
+class _ThrowingApi extends PromotionsApi {
+  _ThrowingApi(super.client);
+
+  @override
+  Future<List<PromotionItem>?> list() async =>
+      throw const FormatException('buzuq');
 }
 
 void main() {
@@ -81,15 +90,30 @@ void main() {
     expect(t.calls.where((p) => p == '/eshop/promotions'), hasLength(2));
   });
 
-  test('tarmoq xatosi — availability o\'zgarmaydi', () async {
-    var fail = false;
-    final t = await _make((r, n) =>
-        fail ? http.Response(_blocked, 403) : http.Response('[$_item]', 200));
-    await t.store.load();
-    fail = true;
-    await t.store.load(force: true);
-    expect(t.store.availability, PromotionsAvailability.available);
-    expect(t.store.error, isNotNull);
-    expect(t.store.items, hasLength(1));
+  for (final status in [500, 403]) {
+    test('tarmoq xatosi ($status) — availability o\'zgarmaydi', () async {
+      var fail = false;
+      final t = await _make((r, n) => fail
+          ? http.Response(status == 403 ? _blocked : '', status)
+          : http.Response('[$_item]', 200));
+      await t.store.load();
+      fail = true;
+      await t.store.load(force: true);
+      expect(t.store.availability, PromotionsAvailability.available);
+      expect(t.store.error, isNotNull);
+      expect(t.store.items, hasLength(1));
+    });
+  }
+
+  test('forget: list() kutilmagan xato tashlasa ham tashqariga chiqmaydi',
+      () async {
+    final store = PromotionsStore(_ThrowingApi(makeClient(
+        await loggedInSession(), (req) async => http.Response('[]', 200))));
+    store.forget(31);
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+    expect(store.error, isNotNull);
+    expect(store.availability, PromotionsAvailability.unknown);
+    expect(store.items, isEmpty);
   });
 }
