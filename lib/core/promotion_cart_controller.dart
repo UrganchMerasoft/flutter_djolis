@@ -91,6 +91,11 @@ class PromotionCartController extends ChangeNotifier {
   /// [_autoChanges] nollanadi.
   int? _ownRevision;
 
+  /// Ruling B: kartochkasi shu sessiyada allaqachon so'ralgan aksiyalar.
+  /// Kartochka sovg'a tovarini bermasa (yoki yiqilsa) ham har `evaluate` da
+  /// qayta so'ralmaydi. Aksiya tugaganda (`forget`) id chiqariladi.
+  final Set<int> _detailTried = {};
+
   PromotionCartStatus get status => _status;
 
   /// Oxirgi muvaffaqiyatli javob ([resultRevision] dagi savat uchun). Keyingi
@@ -249,17 +254,20 @@ class PromotionCartController extends ChangeNotifier {
   }
 
   /// Ruling B: `productId` li sovg'a tovari keshda yo'q bo'lsa, aksiya
-  /// kartochkasi bir marta so'raladi (xatosi e'tiborsiz). Baribir topilmasa,
-  /// o'sha sovg'a o'tkazib yuboriladi — buyurtmada server uni o'zi qo'shadi.
+  /// kartochkasi sessiyada bir marta so'raladi (xatosi e'tiborsiz, [_detailTried]).
+  /// Baribir topilmasa, o'sha sovg'a o'tkazib yuboriladi — buyurtmada server
+  /// uni o'zi qo'shadi.
   Future<void> _loadMissingGiftProducts(PromotionEvaluation result) async {
     final missing = <int>{
       for (final g in result.gifts)
         if (g.productId case final int productId
             when g.qtyDue > 0 &&
+                !_detailTried.contains(g.promotionId) &&
                 _promotions.giftProduct(g.promotionId, productId) == null)
           g.promotionId,
     };
     for (final id in missing) {
+      _detailTried.add(id);
       try {
         await _promotions.detail(id);
       } catch (e) {
@@ -304,6 +312,7 @@ class PromotionCartController extends ChangeNotifier {
           debugPrint('PromotionCartController: aksiya olib tashlanmadi ($err)');
         }
         _promotions.forget(id);
+        _detailTried.remove(id);
       }
       _notice = e.message;
       if (_disposed) return;
@@ -321,7 +330,8 @@ class PromotionCartController extends ChangeNotifier {
     }
 
     if (e.status >= 500 || e.isRateLimited) {
-      // `ApiClient` timeout / ulanish xatosini `503` ga aylantiradi.
+      // `ApiClient` timeout / ulanish xatosini `503` ga aylantiradi. `429` —
+      // vaqtinchalik cheklov, savatning xatosi emas: `rejected` emas, `failed`.
       _status = PromotionCartStatus.failed;
       _rejection = null;
     } else {

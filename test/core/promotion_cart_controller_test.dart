@@ -281,12 +281,70 @@ void main() {
     });
   });
 
+  for (final v in [
+    (name: 'kartochka 500', detail: () => http.Response('', 500)),
+    (
+      name: 'kartochkada 1002 yo\'q',
+      detail: () => _ok('{"promotion":$_item,"products":[],"files":[]}'),
+    ),
+  ]) {
+    test('${v.name} — kartochka sessiyada bir marta so\'raladi, har evaluate da emas',
+        () async {
+      final h = await _make(lines: [_paid(1001, 2)]);
+      h.evaluate = (b, n) async => _ok(_giftDue);
+      h.detail = v.detail;
+      fakeAsync((async) {
+        final c = h.controller();
+        c.activate();
+        async.flushMicrotasks();
+        h.cart.addOrUpdate(_paid(1001, 3));
+        async.flushMicrotasks();
+        async.elapse(const Duration(milliseconds: 500));
+        async.flushMicrotasks();
+        expect(h.evaluateCount, 2);
+        expect(h.paths.where((p) => p.endsWith('/promotions/31')), hasLength(1));
+        expect(_gift(h.cart), isNull);
+        expect(c.isFresh, isTrue);
+        c.dispose();
+      });
+    });
+  }
+
+  test('aksiya tugagach (409) kartochka yana so\'ralishi mumkin', () async {
+    final h = await _make(lines: [_paid(1001, 2)], promotionId: 31);
+    h.detail = () => http.Response('', 500);
+    h.evaluate = (b, n) async => switch (n) {
+          2 => http.Response(
+              '{"status":409,"businessRule":"ESHOP_PROMOTION_ENDED",'
+              '"message":"Aksiya tugadi","promotionId":31}',
+              409),
+          _ => _ok(_giftDue),
+        };
+    fakeAsync((async) {
+      final c = h.controller();
+      c.activate();
+      async.flushMicrotasks();
+      expect(h.paths.where((p) => p.endsWith('/promotions/31')), hasLength(1));
+      h.cart.addOrUpdate(_paid(1001, 3));
+      async.flushMicrotasks();
+      async.elapse(const Duration(milliseconds: 500));
+      async.flushMicrotasks();
+      // 2-so'rov 409 -> aksiya tushadi, darhol 3-so'rov: kartochka qayta so'raladi.
+      expect(h.evaluateCount, 3);
+      expect(h.cart.promotionId, isNull);
+      expect(h.paths.where((p) => p.endsWith('/promotions/31')), hasLength(2));
+      c.dispose();
+    });
+  });
+
   test('kartochka kutilayotganda savat o\'zgarsa — javob tashlanadi', () async {
     final h = await _make(lines: [_paid(1001, 2)]);
-    final detailGate = Completer<http.Response>();
     h.evaluate = (b, n) async => _ok(n == 1 ? _giftDue : _empty);
     fakeAsync((async) {
-      // detail sekin: Completer orqali.
+      // detail sekin: Completer orqali. U fakeAsync zonasi ichida yaratiladi —
+      // tashqarida yaratilsa davomi haqiqiy microtaskda, tekshiruvlardan
+      // keyin ishlaydi.
+      final detailGate = Completer<http.Response>();
       var detailCalls = 0;
       final c = PromotionCartController(
         cart: h.cart,
@@ -301,6 +359,8 @@ void main() {
       detailGate.complete(_ok(_detail));
       async.flushMicrotasks();
       expect(_gift(h.cart), isNull, reason: 'eski savatga javob qo\'llanmaydi');
+      expect(c.status, PromotionCartStatus.loading, reason: 'yangi so\'rov navbatda');
+      expect(c.result, isNull, reason: 'eski javob natija sifatida olinmaydi');
       async.elapse(const Duration(milliseconds: 500));
       async.flushMicrotasks();
       expect(h.evaluateCount, 2);
@@ -521,6 +581,24 @@ void main() {
       h.slow[0].complete(_ok(_giftDue));
       async.flushMicrotasks();
       expect(_gift(h.cart), isNull);
+      expect(async.pendingTimers, isEmpty);
+    });
+  });
+
+  test('dispose — savat o\'zgarmagan bo\'lsa ham kech javob qo\'llanmaydi', () async {
+    final h = await _make(lines: [_paid(1001, 2)]);
+    await h.promotions.detail(31);
+    h.useSlow();
+    fakeAsync((async) {
+      final c = h.controller();
+      c.activate();
+      async.flushMicrotasks();
+      final revision = h.cart.revision;
+      c.dispose();
+      h.slow[0].complete(_ok(_giftDue));
+      async.flushMicrotasks();
+      expect(_gift(h.cart), isNull);
+      expect(h.cart.revision, revision);
       expect(async.pendingTimers, isEmpty);
     });
   });
