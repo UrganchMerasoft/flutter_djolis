@@ -94,10 +94,26 @@ void main() {
       expect(e.benefit, 10.5);
     });
 
-    test('quietNotApplied: NOT_COMBINABLE va NOT_SELECTED tushib qoladi', () {
+    test('quietNotApplied: noma\'lum sabab ko\'rsatilmaydi (allowlist)', () {
       final e = PromotionEvaluation.fromJson({
         'notApplied': [
-          {'promotionId': 1, 'reason': 'NOT_COMBINABLE', 'blockedByPromotionId': 31},
+          {'promotionId': 5, 'reason': 'SOMETHING_NEW'},
+          {'promotionId': 6, 'reason': 'MIN_NOT_REACHED'},
+          {'promotionId': 7},
+        ],
+      });
+      expect(e.quietNotApplied, isEmpty);
+    });
+
+    test('quietNotApplied: faqat CUSTOMER_LIMIT_REACHED va BUDGET_EXHAUSTED',
+        () {
+      final e = PromotionEvaluation.fromJson({
+        'notApplied': [
+          {
+            'promotionId': 1,
+            'reason': 'NOT_COMBINABLE',
+            'blockedByPromotionId': 31
+          },
           {'promotionId': 2, 'reason': 'NOT_SELECTED'},
           {'promotionId': 3, 'name': 'X', 'reason': 'CUSTOMER_LIMIT_REACHED'},
           {'promotionId': 4, 'reason': 'BUDGET_EXHAUSTED'},
@@ -179,7 +195,8 @@ void main() {
     });
 
     test('key yo\'q yoki JSON obyekt emas — null', () {
-      expect(PromotionAdjustment.tryParse({'productId': 7, 'kind': 'X'}), isNull);
+      expect(
+          PromotionAdjustment.tryParse({'productId': 7, 'kind': 'X'}), isNull);
       expect(PromotionAdjustment.tryParse('x'), isNull);
     });
   });

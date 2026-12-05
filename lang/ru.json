@@ -691,6 +691,7 @@
   "promo_period": "{from} – {to}",
   "promo_limit": "Лимит",
   "promo_limit_left": "Осталось {left} из {total}, {period}",
+  "promo_limit_left_no_period": "Осталось {left} из {total}",
   "promo_limit_PROMOTION": "за всё время акции",
   "promo_limit_MONTH": "в месяц",
   "promo_limit_WEEK": "в неделю",

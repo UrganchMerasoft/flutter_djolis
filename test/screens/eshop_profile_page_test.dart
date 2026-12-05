@@ -9,6 +9,7 @@ import 'package:flutter_djolis/api/promotions_api.dart';
 import 'package:flutter_djolis/core/promotions_store.dart';
 import 'package:flutter_djolis/core/mysettings.dart';
 import 'package:flutter_djolis/screens/eshop/eshop_profile_page.dart';
+import 'package:flutter_djolis/screens/eshop/eshop_theme.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -702,6 +703,11 @@ void main() {
       final row = find.byKey(const Key('profile-promotions'));
       expect(row, findsOneWidget);
       expect(find.byIcon(Icons.card_giftcard), findsOneWidget);
+      // Eski ekrandagidek sariq (legacy-v1.0.40 profile_page).
+      final card = tester.widget<GlassCard>(
+        find.descendant(of: row, matching: find.byType(GlassCard)).first,
+      );
+      expect(card.tint, Colors.yellow);
       await tester.ensureVisible(row);
       await tester.tap(row);
       expect(opened, 1);

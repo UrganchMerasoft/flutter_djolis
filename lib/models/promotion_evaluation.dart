@@ -309,12 +309,19 @@ class PromotionEvaluation {
       .where((a) => a.currencyId == currencyId)
       .fold(0.0, (sum, a) => sum + a.value);
 
-  /// Jim «... qo'llanmadi» qatori uchun: `NOT_COMBINABLE` va `NOT_SELECTED`
-  /// muammo emas, ko'rsatilmaydi.
+  /// Jim «... qo'llanmadi» qatori uchun: **faqat** `CUSTOMER_LIMIT_REACHED`
+  /// va `BUDGET_EXHAUSTED` (allowlist). Boshqa sabablar — `NOT_COMBINABLE`,
+  /// `NOT_SELECTED` va serverga keyin qo'shiladigan noma'lumlari ham —
+  /// ko'rsatilmaydi.
   List<NotAppliedPromotion> get quietNotApplied => [
         for (final n in notApplied)
-          if (n.reason != 'NOT_COMBINABLE' && n.reason != 'NOT_SELECTED') n,
+          if (_quietReasons.contains(n.reason)) n,
       ];
+
+  static const Set<String> _quietReasons = {
+    'CUSTOMER_LIMIT_REACHED',
+    'BUDGET_EXHAUSTED',
+  };
 
   /// Kamida bitta sovg'ani mijoz tanlashi kerak.
   bool get needsGiftChoice => gifts.any((g) => g.needsChoice);
@@ -322,8 +329,7 @@ class PromotionEvaluation {
   factory PromotionEvaluation.fromJson(Map<String, dynamic> json) =>
       PromotionEvaluation(
         applied: parseList(json['applied'], AppliedPromotion.tryParse),
-        notApplied:
-            parseList(json['notApplied'], NotAppliedPromotion.tryParse),
+        notApplied: parseList(json['notApplied'], NotAppliedPromotion.tryParse),
         hints: parseList(json['hints'], PromotionHint.tryParse),
         lines: parseList(json['lines'], PromotionLineResult.tryParse),
         adjustments:

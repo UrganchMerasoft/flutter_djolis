@@ -6,6 +6,7 @@ import '../../core/api_config.dart';
 import '../../core/currency.dart';
 import '../../core/l10n.dart';
 import '../../models/product.dart';
+import 'eshop_free_label.dart';
 import 'eshop_theme.dart';
 
 /// Mahsulot kartochkasi: katalog ro'yxati va aksiya kartochkasidagi
@@ -16,11 +17,17 @@ class EshopProductCard extends StatelessWidget {
     required this.product,
     required this.currencyId,
     this.onTap,
+    this.gift = false,
   });
 
   final Product product;
   final String currencyId;
   final VoidCallback? onTap;
+
+  /// Aksiya sovg'asi (aksiya kartochkasidagi «Подарки»): narx va qoldiq
+  /// o'rniga [EshopFreeLabel], xiralashmaydi — narxsiz yoki qoldiqsiz sovg'a
+  /// ham bepul tovar bo'la oladi (spec §6).
+  final bool gift;
 
   @override
   Widget build(BuildContext context) {
@@ -54,23 +61,28 @@ class EshopProductCard extends StatelessWidget {
                 // qarori): katalogdagi deyarli hamma qatorda turgani uchun
                 // u ma'lumot bermay, shunchaki shovqin bo'lardi. Qoldiq
                 // yo'qligi esa mijoz uchun muhim — o'sha holat qoladi.
-                if (product.stock != null && product.stock! <= 0) ...[
+                if (gift) ...[
                   const SizedBox(height: 8),
-                  const _StockChip(inStock: false),
+                  const EshopFreeLabel(),
+                ] else ...[
+                  if (product.stock != null && product.stock! <= 0) ...[
+                    const SizedBox(height: 8),
+                    const _StockChip(inStock: false),
+                  ],
+                  const SizedBox(height: 8),
+                  if (product.isBuyable)
+                    _price(context)
+                  else
+                    // Narxi yo'q mahsulot savatga tushmaydi (§3): narx
+                    // o'rniga yorliq, raqam emas.
+                    Text(
+                      tr(context, 'not_exist'),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: Colors.grey.shade700,
+                          ),
+                    ),
                 ],
-                const SizedBox(height: 8),
-                if (product.isBuyable)
-                  _price(context)
-                else
-                  // Narxi yo'q mahsulot savatga tushmaydi (§3): narx
-                  // o'rniga yorliq, raqam emas.
-                  Text(
-                    tr(context, 'not_exist'),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: Colors.grey.shade700,
-                        ),
-                  ),
               ],
             ),
           ),
@@ -80,7 +92,9 @@ class EshopProductCard extends StatelessWidget {
 
     // Sotib bo'lmaydigan mahsulot xiralashadi, lekin ro'yxatdan tushmaydi:
     // mijoz uning borligini ko'rishi kerak.
-    return product.isBuyable ? card : Opacity(opacity: 0.5, child: card);
+    return product.isBuyable || gift
+        ? card
+        : Opacity(opacity: 0.5, child: card);
   }
 
   Widget _price(BuildContext context) {

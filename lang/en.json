@@ -691,6 +691,7 @@
   "promo_period": "{from} – {to}",
   "promo_limit": "Limit",
   "promo_limit_left": "{left} of {total} left, {period}",
+  "promo_limit_left_no_period": "{left} of {total} left",
   "promo_limit_PROMOTION": "for the whole promotion",
   "promo_limit_MONTH": "per month",
   "promo_limit_WEEK": "per week",

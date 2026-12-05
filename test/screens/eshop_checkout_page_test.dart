@@ -1597,6 +1597,31 @@ void main() {
       ]);
     });
 
+    testWidgets('katalogda yo\'q sovg\'a qatori bloklamaydi (M1)',
+        (tester) async {
+      final bodies = <Map<String, dynamic>>[];
+      // Krem B (1002) katalogda yo'q — sovg'ani server hal qiladi.
+      final catalog = [
+        for (final p in promoCatalog)
+          if (p['id'] != 1002) p,
+      ];
+      final cart = await makePromotionCart([_baseLine, _giftLine()]);
+      await pumpCheckout(
+        tester,
+        handler: backend(products: catalog, orderBodies: bodies),
+        cart: cart,
+      );
+
+      expect(find.text('Katalogda topilmadi'), findsNothing);
+      await chooseDelivery(tester);
+      await tapSubmit(tester);
+
+      expect(bodies.single['items'], [
+        {'productId': 1, 'qty': 2},
+        {'productId': 1002, 'qty': 1, 'promoRole': 'GIFT', 'promoId': 31},
+      ]);
+    });
+
     testWidgets(
         'keshbek: totalAmount bilan solishtiriladi (yalpi yetmaydi, total '
         'yetadi — yuboriladi)', (tester) async {

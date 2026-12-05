@@ -515,6 +515,8 @@ class _EshopProfilePageState extends State<EshopProfilePage> {
           key: const Key('profile-promotions'),
           icon: Icons.card_giftcard,
           label: tr(context, 'my_discounts'),
+          // Eski ekranda sariq edi (`yellow.shade100`, chegara `yellow 0.3`).
+          tint: Colors.yellow,
           onTap: () => openPromotions(context),
         ),
       if (openOrders != null)

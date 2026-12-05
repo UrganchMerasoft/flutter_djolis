@@ -465,7 +465,9 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
       // tovarning sovg'a qatoriga ham tushib qolardi.
       final paid = !line.isGift;
       if (product == null) {
-        if (!partialCatalog) {
+        // Sovg'a qatori to'smaydi: uni kontroller o'chirilsa qayta qo'shadi
+        // va mijoz buyurtma bera olmay qolardi. Sovg'ani server hal qiladi.
+        if (!partialCatalog && paid) {
           blocked.add(_BlockedLine(line, _LineIssue.missing));
         }
       } else if (paid && product.unitPrice == null) {

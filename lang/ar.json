@@ -670,6 +670,7 @@
   "promo_period": "{from} – {to}",
   "promo_limit": "الحد",
   "promo_limit_left": "المتبقي {left} من {total}، {period}",
+  "promo_limit_left_no_period": "المتبقي {left} من {total}",
   "promo_limit_PROMOTION": "طوال مدة العرض",
   "promo_limit_MONTH": "في الشهر",
   "promo_limit_WEEK": "في الأسبوع",

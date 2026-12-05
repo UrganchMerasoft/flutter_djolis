@@ -688,6 +688,7 @@
   "promo_period": "{from} – {to}",
   "promo_limit": "Cheklov",
   "promo_limit_left": "Qoldi: {left} / {total}, {period}",
+  "promo_limit_left_no_period": "Qoldi: {left} / {total}",
   "promo_limit_PROMOTION": "aksiya davomida",
   "promo_limit_MONTH": "oyiga",
   "promo_limit_WEEK": "haftasiga",

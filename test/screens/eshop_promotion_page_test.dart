@@ -8,6 +8,7 @@ import 'package:flutter_djolis/models/cart_line.dart';
 import 'package:flutter_djolis/models/company_info.dart';
 import 'package:flutter_djolis/models/customer_profile.dart';
 import 'package:flutter_djolis/screens/eshop/eshop_cart_page.dart';
+import 'package:flutter_djolis/screens/eshop/eshop_free_label.dart';
 import 'package:flutter_djolis/screens/eshop/eshop_product_card.dart';
 import 'package:flutter_djolis/screens/eshop/eshop_product_page.dart';
 import 'package:flutter_djolis/screens/eshop/eshop_promotion_page.dart';
@@ -303,6 +304,133 @@ void main() {
     expect(tester.widget<EshopProductCard>(paid).onTap, isNotNull);
     // Kategoriya sarlavhasi yo'q (≤ 10 tovar).
     expect(find.text('Dori'), findsNothing);
+  });
+
+  testWidgets('giftOnly — narxsiz/qoldiqsiz ham «Bepul», xiralashmaydi (T11)',
+      (tester) async {
+    final s = await _setup(
+      detail: () => http.Response(
+        _detail(
+          products: '${_entry(_product(1001, 'Krem A'))},'
+              '${_entry('{"id":2002,"name":"Sovg\'a krem","stock":0}', idx: const [])}',
+        ),
+        200,
+      ),
+    );
+    await _show(tester, s);
+    await tester.tap(find.text('Aksiya bo\'yicha buyurtma'));
+    await _settle(tester);
+
+    final gift = find.widgetWithText(EshopProductCard, 'Sovg\'a krem');
+    expect(
+      find.descendant(of: gift, matching: find.byType(EshopFreeLabel)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: gift, matching: find.text('Mavjud emas')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: gift, matching: find.text('Omborda yo\'q')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: gift, matching: find.byType(Opacity)),
+      findsNothing,
+    );
+    // Pullik tovarda «Bepul» yo'q.
+    expect(
+      find.descendant(
+        of: find.widgetWithText(EshopProductCard, 'Krem A'),
+        matching: find.byType(EshopFreeLabel),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('noma\'lum limitPeriod — kalit emas, davrsiz matn (M3)',
+      (tester) async {
+    final s = await _setup(
+      detail: () => http.Response(
+        _detail(
+          promotionExtra: ',"limitPerCustomer":2,"limitPeriod":"YEAR",'
+              '"timesLeft":1',
+        ),
+        200,
+      ),
+    );
+    await _show(tester, s);
+
+    expect(find.text('Qoldi: 1 / 2'), findsOneWidget);
+    expect(find.textContaining('promo_limit_'), findsNothing);
+  });
+
+  testWidgets('limitPeriod yo\'q — oxirida vergul qolmaydi (M3)',
+      (tester) async {
+    final s = await _setup(
+      detail: () => http.Response(
+        _detail(promotionExtra: ',"limitPerCustomer":2,"timesLeft":2'),
+        200,
+      ),
+    );
+    await _show(tester, s);
+
+    expect(find.text('Qoldi: 2 / 2'), findsOneWidget);
+  });
+
+  Future<void> leave(WidgetTester tester) async {
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    // 2-qadam -> 1-qadam -> sahifadan chiqish.
+    await nav.maybePop();
+    await tester.pump();
+    await nav.maybePop();
+    await tester.pumpAndSettle();
+    await _settle(tester);
+  }
+
+  testWidgets(
+      'bo\'sh savat bilan kartochkadan chiqilsa promotionId tushadi (C1)',
+      (tester) async {
+    final s = await _setup(detail: () => http.Response(_detail(), 200));
+    await _show(tester, s);
+    await tester.tap(find.text('Aksiya bo\'yicha buyurtma'));
+    await _settle(tester);
+    expect(s.cart.promotionId, 31);
+
+    await leave(tester);
+
+    expect(find.byType(EshopPromotionPage), findsNothing);
+    expect(s.cart.promotionId, isNull);
+  });
+
+  testWidgets('qatorli savat bilan chiqilsa promotionId qoladi (C1)',
+      (tester) async {
+    final s = await _setup(detail: () => http.Response(_detail(), 200));
+    await _show(tester, s);
+    await tester.tap(find.text('Aksiya bo\'yicha buyurtma'));
+    await _settle(tester);
+    await s.cart.addOrUpdate(_line);
+
+    await leave(tester);
+
+    expect(find.byType(EshopPromotionPage), findsNothing);
+    expect(s.cart.promotionId, 31);
+  });
+
+  testWidgets(
+      'kartochkada oxirgi qator o\'chib, yana qo\'shilsa aksiya qaytadi'
+      ' (C1)', (tester) async {
+    final s = await _setup(detail: () => http.Response(_detail(), 200));
+    await _show(tester, s);
+    await tester.tap(find.text('Aksiya bo\'yicha buyurtma'));
+    await _settle(tester);
+    await s.cart.addOrUpdate(_line);
+    await s.cart.remove(_line.productId, _line.uomId);
+    expect(s.cart.promotionId, isNull);
+
+    await s.cart.addOrUpdate(_line);
+    await _settle(tester);
+    expect(s.cart.promotionId, 31);
   });
 
   testWidgets('10 dan ko\'p tovar va bir necha kategoriya — sarlavhalar',

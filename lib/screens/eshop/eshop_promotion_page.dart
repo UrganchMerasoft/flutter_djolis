@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -70,10 +72,41 @@ class _EshopPromotionPageState extends State<EshopPromotionPage> {
   bool _loading = true;
   int _step = 0;
 
+  /// «Заказать по акции» bosilgan: savat shu aksiya bo'yicha yig'ilmoqda.
+  bool _ordered = false;
+
+  /// Savat oxirgi marta ko'rilganda bo'sh edi.
+  late bool _cartWasEmpty;
+
   @override
   void initState() {
     super.initState();
+    _cartWasEmpty = widget.cart.isEmpty;
+    widget.cart.addListener(_onCartChanged);
     _load();
+  }
+
+  @override
+  void dispose() {
+    widget.cart.removeListener(_onCartChanged);
+    // Bo'sh savat bilan chiqildi: mijoz uchun bu oddiy savat, keyingi oddiy
+    // buyurtmaga `promotionId` yopishib qolmasin (§9.5).
+    final cart = widget.cart;
+    if (cart.promotionId == widget.promotionId && cart.isEmpty) {
+      unawaited(cart.setPromotion(null));
+    }
+    super.dispose();
+  }
+
+  /// Oxirgi qator o'chganda [CartStore] aksiyani tushiradi. Mijoz shu
+  /// kartochkada qolib yana tovar qo'shsa, savat yana shu aksiyaniki.
+  void _onCartChanged() {
+    final cart = widget.cart;
+    final wasEmpty = _cartWasEmpty;
+    _cartWasEmpty = cart.isEmpty;
+    if (_ordered && wasEmpty && !cart.isEmpty && cart.promotionId == null) {
+      unawaited(cart.setPromotion(widget.promotionId));
+    }
   }
 
   Future<void> _load() async {
@@ -263,6 +296,7 @@ class _EshopPromotionPageState extends State<EshopPromotionPage> {
       if (keep == null) return;
       await cart.setPromotion(id, clearLines: !keep);
     }
+    _ordered = true;
     if (!mounted) return;
     _goTo(1);
   }
@@ -455,15 +489,27 @@ class _InfoStep extends StatelessWidget {
     return days.map((d) => tr(context, 'promo_wd_$d')).join(', ');
   }
 
+  /// Ma'lum davrlar; boshqasi (yoki `null`) — davrsiz matn.
+  static const Set<String> _limitPeriods = {
+    'PROMOTION',
+    'MONTH',
+    'WEEK',
+    'DAY'
+  };
+
   String _limitText(BuildContext context, PromotionItem item) {
     final total = item.limitPerCustomer!;
-    final period = item.limitPeriod == null
-        ? ''
-        : tr(context, 'promo_limit_${item.limitPeriod}');
-    return trp(context, 'promo_limit_left', {
+    final params = <String, Object?>{
       'left': item.timesLeft ?? total,
       'total': total,
-      'period': period,
+    };
+    final period = item.limitPeriod;
+    if (period == null || !_limitPeriods.contains(period)) {
+      return trp(context, 'promo_limit_left_no_period', params);
+    }
+    return trp(context, 'promo_limit_left', {
+      ...params,
+      'period': tr(context, 'promo_limit_$period'),
     });
   }
 
@@ -585,8 +631,10 @@ class _GoodsStep extends StatelessWidget {
           product: product,
           currencyId: product.currencyId ?? detail.currencyId ?? '',
           // Sovg'a tovari tugmasiz: uni faqat sovg'a sifatida tanlash mumkin,
-          // pullik qator qo'shib bo'lmaydi.
+          // pullik qator qo'shib bo'lmaydi. Narx/qoldiq o'rniga «Бесплатно»:
+          // narxsiz yoki qoldiqsiz sovg'a ham bepul tovar bo'la oladi (§6).
           onTap: tappable ? () => onOpenProduct(product) : null,
+          gift: !tappable,
         ),
       );
 }
