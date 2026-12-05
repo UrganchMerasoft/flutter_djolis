@@ -324,11 +324,16 @@ class CartStore extends ChangeNotifier {
   /// O'qilmagan qator **tashlab ketiladi**, exception tashlanmaydi: bitta
   /// buzuq yozuv (eski sxema, qo'lda tahrir qilingan prefs) butun savatni
   /// ochilmay qoldirmasligi kerak.
+  ///
+  /// Bo'sh savat yonida saqlangan `promotionId` tashlanadi: ilova aksiya
+  /// kartochkasi ochiq turganda o'ldirilsa, `dispose` ishlamaydi va eski id
+  /// keyingi oddiy buyurtmaga yopishib qolardi (§9.5).
   Future<void> load() async {
     _lines
       ..clear()
       ..addAll(_readLines());
     _promotionId = _prefs.getInt(promotionKey);
+    await _dropPromotionIfEmpty();
     _readPendingOrder();
     _changed();
   }

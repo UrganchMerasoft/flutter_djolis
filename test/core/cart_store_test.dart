@@ -682,6 +682,8 @@ void main() {
     test('promotionId saqlanadi va qayta yuklanadi', () async {
       final store = CartStore(prefs);
       await store.setPromotion(31);
+      // Bo'sh savat yuklanganda id tashlanadi (C1) — saqlanish qatorli savatda.
+      await store.addOrUpdate(paid(1));
       expect(prefs.getInt(CartStore.promotionKey), 31);
       final again = CartStore(prefs);
       await again.load();
@@ -767,6 +769,27 @@ void main() {
       await store.replaceLines(const []);
       expect(store.promotionId, isNull);
       expect(prefs.containsKey(CartStore.promotionKey), isFalse);
+    });
+
+    test('qayta ishga tushganda bo\'sh savatdagi promotionId tashlanadi (C1)',
+        () async {
+      final store = CartStore(prefs);
+      await store.setPromotion(31); // kartochka ochiq, ilova o'ldirildi
+      expect(prefs.getInt(CartStore.promotionKey), 31);
+
+      final again = await restarted();
+      expect(again.promotionId, isNull);
+      expect(prefs.containsKey(CartStore.promotionKey), isFalse);
+    });
+
+    test('qayta ishga tushganda qatorli savatda promotionId qoladi (C1)',
+        () async {
+      final store = CartStore(prefs);
+      await store.setPromotion(31);
+      await store.addOrUpdate(paid(1));
+
+      final again = await restarted();
+      expect(again.promotionId, 31);
     });
 
     test('currencyId sovg\'a qatorlariga qaramaydi (M2)', () async {
