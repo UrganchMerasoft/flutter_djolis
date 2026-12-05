@@ -657,5 +657,14 @@
   "clients_phone_format": "Enter the phone as {example}.",
   "sales_hold_title": "New orders are paused",
   "sales_hold_body": "Please contact your sales representative. Paying the debt and everything else work as before.",
-  "checkout_err_sales_hold": "New orders are paused for now. Your cart is saved — please contact your sales representative."
+  "checkout_err_sales_hold": "New orders are paused for now. Your cart is saved — please contact your sales representative.",
+  "promo_free": "Free",
+  "promo_panel_title": "Promotions",
+  "promo_pick_gift": "Choose a gift",
+  "promo_not_applied": "{name} not applied",
+  "promo_calc_at_checkout": "Promotions will be calculated at checkout",
+  "promo_to_pay": "To pay",
+  "promo_discount": "Promotion discount",
+  "promo_benefit": "Your benefit",
+  "promo_gift_choose_title": "Choose a gift"
 }

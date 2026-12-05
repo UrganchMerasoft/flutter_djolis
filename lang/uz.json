@@ -654,5 +654,14 @@
   "clients_phone_format": "Telefonni {example} ko'rinishida kiriting.",
   "sales_hold_title": "Yangi buyurtmalar to'xtatilgan",
   "sales_hold_body": "Iltimos, savdo vakilingiz bilan bog'laning. Qarzni to'lash va boshqa bo'limlar avvalgidek ishlaydi.",
-  "checkout_err_sales_hold": "Yangi buyurtmalar vaqtincha to'xtatilgan. Savat saqlandi — savdo vakilingiz bilan bog'laning."
+  "checkout_err_sales_hold": "Yangi buyurtmalar vaqtincha to'xtatilgan. Savat saqlandi — savdo vakilingiz bilan bog'laning.",
+  "promo_free": "Bepul",
+  "promo_panel_title": "Aksiyalar",
+  "promo_pick_gift": "Sovg'ani tanlash",
+  "promo_not_applied": "{name} qo'llanmadi",
+  "promo_calc_at_checkout": "Aksiyalar buyurtma rasmiylashtirilganda hisoblanadi",
+  "promo_to_pay": "To'lov uchun",
+  "promo_discount": "Aksiya chegirmasi",
+  "promo_benefit": "Sizning foydangiz",
+  "promo_gift_choose_title": "Sovg'ani tanlang"
 }

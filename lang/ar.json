@@ -636,5 +636,14 @@
   "clients_phone_format": "أدخل الهاتف بالشكل {example}.",
   "sales_hold_title": "تم إيقاف الطلبات الجديدة مؤقتًا",
   "sales_hold_body": "يرجى التواصل مع مندوب المبيعات الخاص بك. سداد الدين وبقية الأقسام تعمل كالمعتاد.",
-  "checkout_err_sales_hold": "تم إيقاف الطلبات الجديدة مؤقتًا. تم حفظ السلة — يرجى التواصل مع مندوب المبيعات الخاص بك."
+  "checkout_err_sales_hold": "تم إيقاف الطلبات الجديدة مؤقتًا. تم حفظ السلة — يرجى التواصل مع مندوب المبيعات الخاص بك.",
+  "promo_free": "مجاناً",
+  "promo_panel_title": "العروض",
+  "promo_pick_gift": "اختر هدية",
+  "promo_not_applied": "{name} غير مطبّق",
+  "promo_calc_at_checkout": "سيتم احتساب العروض عند إتمام الطلب",
+  "promo_to_pay": "المبلغ المستحق",
+  "promo_discount": "خصم العرض",
+  "promo_benefit": "وفرك",
+  "promo_gift_choose_title": "اختر هدية"
 }
