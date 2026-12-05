@@ -239,11 +239,21 @@ class _EshopCartPageState extends State<EshopCartPage> {
         ),
       );
       if (confirmed != true) return;
-      await store.remove(line.productId, line.uomId);
+      await store.remove(
+        line.productId,
+        line.uomId,
+        promoRole: line.promoRole,
+        promoId: line.promoId,
+      );
       return;
     }
 
-    await store.remove(line.productId, line.uomId);
+    await store.remove(
+        line.productId,
+        line.uomId,
+        promoRole: line.promoRole,
+        promoId: line.promoId,
+      );
     if (!mounted) return;
     _snack(
       trp(context, 'cart_line_removed', {'name': line.name}),

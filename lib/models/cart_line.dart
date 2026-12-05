@@ -1,4 +1,5 @@
 import '../core/parsing.dart';
+import 'product.dart';
 
 /// Savatning bitta qatori (§10).
 ///
@@ -82,6 +83,36 @@ class CartLine {
   /// Bepul qator qaysi aksiyaniki (`promoRole == 'GIFT'` bilan birga).
   final int? promoId;
 
+  /// Aksiya sovg'asi: har doim **baza birligida** (sovg'a miqdori baza
+  /// birligida beriladi), narxi ko'rsatish uchungina saqlanadi.
+  ///
+  /// `salesUnit` baza birligi bo'lsa shu birlikning `uomId`/nomi olinadi, aks
+  /// holda `uomId: 0` va `baseUomName` — `0` buyurtma qatoriga yozilmaydi
+  /// (baza birligi uchun `uomId` yuborilmaydi, [toOrderItem]).
+  factory CartLine.gift({
+    required Product product,
+    required int promotionId,
+    required double qty,
+  }) {
+    final sales = product.salesUnit;
+    final useSales = sales != null && sales.base;
+    return CartLine(
+      productId: product.id,
+      name: product.name,
+      uomId: useSales ? sales.uomId : 0,
+      uomName: useSales ? sales.name : (product.baseUomName ?? ''),
+      factor: 1,
+      base: true,
+      qty: qty,
+      unitPrice: product.unitPrice ?? 0,
+      currencyId: product.currencyId,
+      stock: product.stock,
+      imageUrl: product.thumbnailUrl ?? product.imageUrl,
+      promoRole: 'GIFT',
+      promoId: promotionId,
+    );
+  }
+
   /// Bu qator aksiyaning bepul tovarimi.
   bool get isGift => promoRole == 'GIFT';
 
@@ -108,7 +139,7 @@ class CartLine {
   /// olinadi (§7), ilova narx ham, summa ham serverga **hech qachon
   /// yubormaydi** (§8.1, §21.5). Shuning uchun bu yerdagi yumaloqlash farqi
   /// buyurtmaga ta'sir qilmaydi.
-  double get amount => qty * factor * unitPrice;
+  double get amount => isGift ? 0 : qty * factor * unitPrice;
 
   /// Miqdor snapshot'dagi qoldiqdan oshib ketdimi.
   ///
@@ -151,6 +182,8 @@ class CartLine {
         currencyId: currencyId,
         stock: stock,
         imageUrl: imageUrl,
+        promoRole: promoRole,
+        promoId: promoId,
       );
 
   Map<String, dynamic> toJson() => {
@@ -165,6 +198,9 @@ class CartLine {
         'currencyId': currencyId,
         'stock': stock,
         'imageUrl': imageUrl,
+        // Faqat sovg'ada yoziladi: oddiy qator eski ko'rinishda qoladi.
+        if (promoRole != null) 'promoRole': promoRole,
+        if (promoId != null) 'promoId': promoId,
       };
 
   /// Saqlangan qatorni o'qiydi; o'qilmasa `null` — **exception tashlamaydi**.
@@ -203,6 +239,11 @@ class CartLine {
         unitPrice < 0) {
       return null;
     }
+    // Maydon ixtiyoriy (eski savatda yo'q). Faqat `GIFT` taniladi; promoId'siz
+    // sovg'a qaysi aksiyaniki ekani noma'lum, serverga yuborib bo'lmaydi.
+    final promoRole = raw['promoRole'] == 'GIFT' ? 'GIFT' : null;
+    final promoId = parseIntField(raw['promoId']);
+    if (promoRole != null && promoId == null) return null;
     return CartLine(
       productId: productId,
       name: parseNonBlank(raw['name']) ?? '',
@@ -217,6 +258,8 @@ class CartLine {
       // Maydon ixtiyoriy: bu qo'shilishidan oldin saqlangan savat ham
       // o'qilishi kerak, u yerda `imageUrl` umuman yo'q.
       imageUrl: parseNonBlank(raw['imageUrl']),
+      promoRole: promoRole,
+      promoId: promoRole == null ? null : promoId,
     );
   }
 }

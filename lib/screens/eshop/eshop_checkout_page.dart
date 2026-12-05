@@ -468,7 +468,12 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
   // ----------------------------------------------------------------- amallar
 
   Future<void> _removeLine(CartLine line) async {
-    await _cart!.remove(line.productId, line.uomId);
+    await _cart!.remove(
+      line.productId,
+      line.uomId,
+      promoRole: line.promoRole,
+      promoId: line.promoId,
+    );
     if (!mounted) return;
     setState(() {
       // Qator savatdan ketdi — serverning u haqidagi belgisi ham keraksiz.
@@ -588,6 +593,7 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
       paymentMethod: method,
       creditUntilDate: creditUntilDate,
       paymentNotes: paymentNotes,
+      promotionId: cart.promotionId,
     );
     final clientRequestId = cart.beginOrder(fingerprint: fingerprint);
 

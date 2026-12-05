@@ -586,4 +586,158 @@ void main() {
       expect(store.beginOrder(fingerprint: fingerprint), isNot(first));
     });
   });
+
+  group('CartStore aksiya', () {
+    CartLine paid(int id, {int uom = 0, double qty = 1}) => CartLine(
+          productId: id,
+          name: 'p$id',
+          uomId: uom,
+          uomName: 'дона',
+          factor: 1,
+          base: true,
+          qty: qty,
+          unitPrice: 1000,
+        );
+    CartLine gift(int id, {required int promo, double qty = 1, int uom = 0}) =>
+        CartLine(
+          productId: id,
+          name: 'p$id',
+          uomId: uom,
+          uomName: 'дона',
+          factor: 1,
+          base: true,
+          qty: qty,
+          unitPrice: 1000,
+          promoRole: 'GIFT',
+          promoId: promo,
+        );
+
+    test('pullik va sovg\'a — bir mahsulot, bir birlik — ikki qator', () async {
+      final store = CartStore(prefs);
+      await store.addOrUpdate(paid(1001, qty: 10));
+      await store.addOrUpdate(gift(1001, promo: 31, qty: 1));
+      await store.addOrUpdate(paid(1001, qty: 12));
+      expect(store.lines, hasLength(2));
+      expect(store.lineFor(1001, 0, promoRole: 'GIFT', promoId: 31)!.qty, 1);
+      expect(store.lineFor(1001, 0)!.qty, 12);
+      await store.remove(1001, 0);
+      expect(store.lines, hasLength(1));
+      expect(store.lines.single.isGift, isTrue);
+      await store.remove(1001, 0, promoRole: 'GIFT', promoId: 31);
+      expect(store.isEmpty, isTrue);
+    });
+
+    test('total sovg\'ani qo\'shmaydi', () async {
+      final store = CartStore(prefs);
+      await store.addOrUpdate(paid(1, qty: 2));
+      await store.addOrUpdate(gift(2, promo: 31, qty: 5));
+      expect(store.total, 2000);
+    });
+
+    test('promotionId saqlanadi va qayta yuklanadi', () async {
+      final store = CartStore(prefs);
+      await store.setPromotion(31);
+      expect(prefs.getInt(CartStore.promotionKey), 31);
+      final again = CartStore(prefs);
+      await again.load();
+      expect(again.promotionId, 31);
+      await again.setPromotion(null);
+      expect(prefs.containsKey(CartStore.promotionKey), isFalse);
+    });
+
+    test('setPromotion(clearLines) qatorlarni tozalaydi', () async {
+      final store = CartStore(prefs);
+      await store.addOrUpdate(paid(1));
+      await store.setPromotion(5, clearLines: true);
+      expect(store.isEmpty, isTrue);
+      expect(store.promotionId, 5);
+    });
+
+    test('dropPromotion: sovg\'alar ketadi, pullik qoladi, promotionId null',
+        () async {
+      final store = CartStore(prefs);
+      await store.addOrUpdate(paid(1));
+      await store.addOrUpdate(gift(2, promo: 31));
+      await store.addOrUpdate(gift(3, promo: 32));
+      await store.setPromotion(31);
+      await store.dropPromotion(31);
+      expect(store.promotionId, isNull);
+      expect(store.lines.map((l) => l.productId), [1, 3]);
+    });
+
+    test('dropPromotion: promotionId teng bo\'lmasa promotionId qoladi',
+        () async {
+      final store = CartStore(prefs);
+      await store.setPromotion(40);
+      await store.addOrUpdate(gift(2, promo: 31));
+      await store.dropPromotion(31);
+      expect(store.promotionId, 40);
+      expect(store.lines, isEmpty);
+    });
+
+    test('clear promotionId ni ham tozalaydi', () async {
+      final store = CartStore(prefs);
+      await store.addOrUpdate(paid(1));
+      await store.setPromotion(31);
+      await store.clear();
+      expect(store.promotionId, isNull);
+      expect(prefs.containsKey(CartStore.promotionKey), isFalse);
+    });
+
+    test('replaceLines — bitta notify, revision +1', () async {
+      final store = CartStore(prefs);
+      await store.addOrUpdate(paid(1));
+      final rev = store.revision;
+      var notes = 0;
+      store.addListener(() => notes++);
+      await store.replaceLines([paid(2), gift(3, promo: 31)]);
+      expect(notes, 1);
+      expect(store.revision, rev + 1);
+      expect(store.lines.map((l) => l.productId), [2, 3]);
+      final again = CartStore(prefs);
+      await again.load();
+      expect(again.lines, hasLength(2));
+    });
+
+    test('revision har o\'zgarishda va yuklashda oshadi', () async {
+      final store = CartStore(prefs);
+      expect(store.revision, 0);
+      await store.addOrUpdate(paid(1));
+      expect(store.revision, 1);
+      await store.remove(1, 0);
+      expect(store.revision, 2);
+      await store.load();
+      expect(store.revision, 3);
+    });
+
+    test('eski saqlangan savat (promoRole yo\'q) — oddiy qatorlar', () async {
+      await prefs.setString(
+        CartStore.cartKey,
+        jsonEncode([paid(1).toJson()]),
+      );
+      final store = CartStore(prefs);
+      await store.load();
+      expect(store.lines.single.promoRole, isNull);
+      expect(store.promotionId, isNull);
+    });
+
+    test('GIFT, promoId yo\'q — yuklashda qator tashlanadi', () async {
+      await prefs.setString(
+        CartStore.cartKey,
+        jsonEncode([paid(1).toJson()..['promoRole'] = 'GIFT', paid(2).toJson()]),
+      );
+      final store = CartStore(prefs);
+      await store.load();
+      expect(store.lines.map((l) => l.productId), [2]);
+    });
+
+    test('fingerprint: promotionId yoki rol o\'zgarsa boshqa', () {
+      final a = CartStore.fingerprintOf(lines: [paid(1)]);
+      expect(CartStore.fingerprintOf(lines: [paid(1)], promotionId: 31),
+          isNot(a));
+      expect(CartStore.fingerprintOf(lines: [gift(1, promo: 31)]), isNot(a));
+      expect(CartStore.fingerprintOf(lines: [gift(1, promo: 32)]),
+          isNot(CartStore.fingerprintOf(lines: [gift(1, promo: 31)])));
+    });
+  });
 }

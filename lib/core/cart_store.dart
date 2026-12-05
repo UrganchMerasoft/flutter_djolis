@@ -15,7 +15,7 @@ import '../models/cart_line.dart';
 /// va SharedPreferences ga saqlanadi: ilova o'chib qolsa mijozning yig'gan
 /// savati yo'qolmasligi kerak.
 ///
-/// Faqat ikki kalit yoziladi: [cartKey] va [pendingOrderKey].
+/// Uch kalit yoziladi: [cartKey], [pendingOrderKey] va [promotionKey].
 ///
 /// Hisoblangan summalar ([total], [CartLine.amount]) **faqat ko'rsatish
 /// uchun**: yakuniy summa buyurtma javobidan olinadi va ilova serverga narx
@@ -29,6 +29,10 @@ class CartStore extends ChangeNotifier {
   /// Boshlangan, lekin hali tugamagan buyurtmaning UUID si va u yaratilgan
   /// paytdagi savat/checkout barmoq izi (JSON obyekt).
   static const String pendingOrderKey = 'eshop_pending_order';
+
+  /// Savat qaysi aksiya bo'yicha yig'ilgani (butun son). Aksiya yo'q bo'lsa
+  /// kalit yozilmaydi.
+  static const String promotionKey = 'eshop_cart_promotion';
 
   /// Qatorlarning mijoz tomonidagi chegarasi.
   ///
@@ -49,6 +53,21 @@ class CartStore extends ChangeNotifier {
   final List<CartLine> _lines = [];
   String? _pendingOrderId;
   String? _pendingFingerprint;
+  int? _promotionId;
+  int _revision = 0;
+
+  /// Savat har o'zgarganda (va yuklanganda) oshadi: asinxron hisob-kitob
+  /// (masalan aksiya `evaluate`) natija qaytganda savat o'zgargan-o'zgarmaganini
+  /// shu bilan biladi.
+  int get revision => _revision;
+
+  /// Savat yig'ilgan aksiya; yo'q bo'lsa `null`.
+  int? get promotionId => _promotionId;
+
+  void _changed() {
+    _revision++;
+    notifyListeners();
+  }
 
   /// Savat qatorlari. O'zgartirilmaydigan ko'rinish: qator qo'shish faqat
   /// [addOrUpdate] orqali bo'ladi, aks holda saqlash ham, tinglovchilar ham
@@ -88,13 +107,32 @@ class CartStore extends ChangeNotifier {
   /// Boshlangan buyurtmaning `clientRequestId` si; boshlanmagan bo'lsa `null`.
   String? get pendingOrderId => _pendingOrderId;
 
-  /// Mahsulot + birlik bo'yicha qator. Yo'q bo'lsa `null`.
+  static bool _sameKey(
+    CartLine l,
+    int productId,
+    int uomId,
+    String? promoRole,
+    int? promoId,
+  ) =>
+      l.productId == productId &&
+      l.uomId == uomId &&
+      l.promoRole == promoRole &&
+      l.promoId == promoId;
+
+  /// Mahsulot + birlik + rol bo'yicha qator. Yo'q bo'lsa `null`.
   ///
-  /// Kalit **ikki** maydondan: bitta mahsulot savatda ham dona, ham korobka
-  /// bilan turishi mumkin (`units[]` dagi har bir birlik alohida qator).
-  CartLine? lineFor(int productId, int uomId) {
+  /// Kalit **to'rt** maydondan: bitta mahsulot savatda ham dona, ham korobka
+  /// bilan turishi mumkin (`units[]` dagi har bir birlik alohida qator), va
+  /// pullik qator bilan aksiya sovg'asi alohida turadi. [promoRole]/[promoId]
+  /// berilmasa **pullik** qator qidiriladi.
+  CartLine? lineFor(
+    int productId,
+    int uomId, {
+    String? promoRole,
+    int? promoId,
+  }) {
     for (final line in _lines) {
-      if (line.productId == productId && line.uomId == uomId) return line;
+      if (_sameKey(line, productId, uomId, promoRole, promoId)) return line;
     }
     return null;
   }
@@ -110,7 +148,13 @@ class CartStore extends ChangeNotifier {
   Future<void> addOrUpdate(CartLine line) async {
     _validate(line);
     final index = _lines.indexWhere(
-      (l) => l.productId == line.productId && l.uomId == line.uomId,
+      (l) => _sameKey(
+        l,
+        line.productId,
+        line.uomId,
+        line.promoRole,
+        line.promoId,
+      ),
     );
     if (index >= 0) {
       _lines[index] = line;
@@ -127,7 +171,7 @@ class CartStore extends ChangeNotifier {
       _lines.add(line);
     }
     await _persistLines();
-    notifyListeners();
+    _changed();
   }
 
   void _validate(CartLine line) {
@@ -177,12 +221,64 @@ class CartStore extends ChangeNotifier {
 
   /// Qatorni o'chiradi. Bunday qator bo'lmasa hech narsa qilmaydi (saqlash ham,
   /// xabar ham yo'q — bekorga qayta qurilish bo'lmasin).
-  Future<void> remove(int productId, int uomId) async {
+  Future<void> remove(
+    int productId,
+    int uomId, {
+    String? promoRole,
+    int? promoId,
+  }) async {
     final before = _lines.length;
-    _lines.removeWhere((l) => l.productId == productId && l.uomId == uomId);
+    _lines.removeWhere(
+      (l) => _sameKey(l, productId, uomId, promoRole, promoId),
+    );
     if (_lines.length == before) return;
     await _persistLines();
-    notifyListeners();
+    _changed();
+  }
+
+  /// Aksiyani almashtiradi (yoki `null` — olib tashlaydi). [clearLines] bilan
+  /// qatorlar ham tozalanadi: bitta saqlash, bitta xabar.
+  Future<void> setPromotion(int? id, {bool clearLines = false}) async {
+    if (id == _promotionId && !(clearLines && _lines.isNotEmpty)) return;
+    _promotionId = id;
+    if (clearLines) _lines.clear();
+    await _persistPromotion();
+    if (clearLines) await _persistLines();
+    _changed();
+  }
+
+  /// Hamma qatorni bir yo'la almashtiradi: bitta saqlash, bitta
+  /// `notifyListeners`, `revision` +1. Qoidalar [addOrUpdate] dagidek.
+  Future<void> replaceLines(List<CartLine> lines) async {
+    for (final l in lines) {
+      _validate(l);
+    }
+    if (lines.length > maxLines) {
+      throw ArgumentError.value(
+        lines.length,
+        'lines',
+        'Savatga eng ko\'pi bilan $maxLines xil qator sig\'adi',
+      );
+    }
+    _lines
+      ..clear()
+      ..addAll(lines);
+    await _persistLines();
+    _changed();
+  }
+
+  /// [promotionId] aksiyasini savatdan olib tashlaydi: shu aksiyaning sovg'a
+  /// qatorlari o'chadi, pullik qatorlar qoladi. Savat boshqa aksiyada bo'lsa
+  /// [promotionId] (getter) tegilmaydi.
+  Future<void> dropPromotion(int promotionId) async {
+    final before = _lines.length;
+    _lines.removeWhere((l) => l.isGift && l.promoId == promotionId);
+    final clearId = _promotionId == promotionId;
+    if (_lines.length == before && !clearId) return;
+    if (clearId) _promotionId = null;
+    await _persistLines();
+    await _persistPromotion();
+    _changed();
   }
 
   /// Savatni bo'shatadi.
@@ -191,10 +287,12 @@ class CartStore extends ChangeNotifier {
   /// [completeOrder] o'chiradi. Bo'shagan savat baribir boshqa barmoq izi
   /// beradi, ya'ni keyingi [beginOrder] yangi UUID chiqaradi.
   Future<void> clear() async {
-    if (_lines.isEmpty) return;
+    if (_lines.isEmpty && _promotionId == null) return;
     _lines.clear();
+    _promotionId = null;
     await _persistLines();
-    notifyListeners();
+    await _persistPromotion();
+    _changed();
   }
 
   /// Saqlangan savatni va boshlangan buyurtma yozuvini o'qiydi.
@@ -206,8 +304,9 @@ class CartStore extends ChangeNotifier {
     _lines
       ..clear()
       ..addAll(_readLines());
+    _promotionId = _prefs.getInt(promotionKey);
     _readPendingOrder();
-    notifyListeners();
+    _changed();
   }
 
   List<CartLine> _readLines() {
@@ -275,7 +374,7 @@ class CartStore extends ChangeNotifier {
     // ketadi: SharedPreferences qiymatni xotira keshiga darhol qo'yadi,
     // diskka yozish keyin tugaydi.
     unawaited(_persistPendingOrder());
-    notifyListeners();
+    _changed();
     return fresh;
   }
 
@@ -288,11 +387,13 @@ class CartStore extends ChangeNotifier {
   /// savat o'rniga eski buyurtmani qaytarardi.
   Future<void> completeOrder() async {
     _lines.clear();
+    _promotionId = null;
     _pendingOrderId = null;
     _pendingFingerprint = null;
     await _persistLines();
+    await _persistPromotion();
     await _persistPendingOrder();
-    notifyListeners();
+    _changed();
   }
 
   /// Buyurtma **yaratilmagani aniq** bo'lgan rad javobidan keyin (masalan
@@ -307,7 +408,7 @@ class CartStore extends ChangeNotifier {
     _pendingOrderId = null;
     _pendingFingerprint = null;
     await _persistPendingOrder();
-    notifyListeners();
+    _changed();
   }
 
   Future<void> _persistLines() async {
@@ -315,6 +416,15 @@ class CartStore extends ChangeNotifier {
       cartKey,
       jsonEncode(_lines.map((l) => l.toJson()).toList()),
     );
+  }
+
+  Future<void> _persistPromotion() async {
+    final id = _promotionId;
+    if (id == null) {
+      await _prefs.remove(promotionKey);
+      return;
+    }
+    await _prefs.setInt(promotionKey, id);
   }
 
   Future<void> _persistPendingOrder() async {
@@ -351,18 +461,31 @@ class CartStore extends ChangeNotifier {
     String? paymentMethod,
     String? creditUntilDate,
     String? paymentNotes,
+    int? promotionId,
   }) {
     final sorted = [...lines]..sort((a, b) {
       final byProduct = a.productId.compareTo(b.productId);
-      return byProduct != 0 ? byProduct : a.uomId.compareTo(b.uomId);
+      if (byProduct != 0) return byProduct;
+      final byUom = a.uomId.compareTo(b.uomId);
+      if (byUom != 0) return byUom;
+      final byRole = (a.promoRole ?? '').compareTo(b.promoRole ?? '');
+      if (byRole != 0) return byRole;
+      return (a.promoId ?? 0).compareTo(b.promoId ?? 0);
     });
     // JSON: maydon ichidagi `|` yoki `,` ikki xil holatni bir xil satrga
     // keltirib qo'ymasin (izohni mijoz yozadi).
     return jsonEncode([
       [
         for (final line in sorted)
-          [line.productId, line.uomId, line.qty.toStringAsFixed(_qtyDecimals)],
+          [
+            line.productId,
+            line.uomId,
+            line.qty.toStringAsFixed(_qtyDecimals),
+            line.promoRole,
+            line.promoId,
+          ],
       ],
+      promotionId,
       locationId,
       deliveryDate,
       notes,

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_djolis/models/cart_line.dart';
+import 'package:flutter_djolis/models/product.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Savat qatorining namunasi (paket birligi); har bir test faqat kerakli
@@ -227,6 +228,134 @@ void main() {
 
     test('miqdor berilmasa o\'zgarmaydi', () {
       expect(line(qty: 3).copyWith().qty, 3);
+    });
+  });
+
+  group('CartLine sovg\'a', () {
+    const baseProduct = Product(
+      id: 1001,
+      name: 'Shampun',
+      featured: false,
+      bestseller: false,
+      baseUomName: 'дона',
+      unitPrice: 12000,
+    );
+
+    test('CartLine.gift: salesUnit baza emas — uomId 0, factor 1, narxsiz — 0',
+        () {
+      final g = CartLine.gift(product: baseProduct, promotionId: 31, qty: 2);
+      expect(g.uomId, 0);
+      expect(g.uomName, 'дона');
+      expect(g.factor, 1);
+      expect(g.base, isTrue);
+      expect(g.isGift, isTrue);
+      expect(g.promoId, 31);
+      expect(g.unitPrice, 12000);
+      expect(g.amount, 0);
+
+      const noPrice = Product(
+        id: 2,
+        name: 'x',
+        featured: false,
+        bestseller: false,
+      );
+      final n = CartLine.gift(product: noPrice, promotionId: 31, qty: 1);
+      expect(n.unitPrice, 0);
+      expect(n.uomName, '');
+    });
+
+    test('CartLine.gift: salesUnit baza bo\'lsa uning uomId va nomi', () {
+      const p = Product(
+        id: 3,
+        name: 'y',
+        featured: false,
+        bestseller: false,
+        unitPrice: 500,
+        salesUnit: SalesUnit(uomId: 5, name: 'шт', factor: 1, base: true),
+      );
+      final g = CartLine.gift(product: p, promotionId: 9, qty: 1);
+      expect(g.uomId, 5);
+      expect(g.uomName, 'шт');
+      expect(g.unitPrice, 500);
+    });
+
+    test('CartLine.gift: salesUnit paket bo\'lsa baza birligiga tushadi', () {
+      const p = Product(
+        id: 3,
+        name: 'y',
+        featured: false,
+        bestseller: false,
+        baseUomName: 'дона',
+        unitPrice: 500,
+        salesUnit: SalesUnit(uomId: 12, name: 'кор', factor: 12, base: false),
+      );
+      final g = CartLine.gift(product: p, promotionId: 9, qty: 1);
+      expect(g.uomId, 0);
+      expect(g.uomName, 'дона');
+      expect(g.factor, 1);
+    });
+
+    test('copyWith rolni saqlaydi', () {
+      final g = CartLine.gift(product: baseProduct, promotionId: 31, qty: 1)
+          .copyWith(qty: 3);
+      expect(g.qty, 3);
+      expect(g.promoRole, 'GIFT');
+      expect(g.promoId, 31);
+    });
+
+    test('toJson/fromJson rolni saqlaydi', () {
+      final g = CartLine.gift(product: baseProduct, promotionId: 31, qty: 2);
+      final back = CartLine.fromJson(jsonDecode(jsonEncode(g.toJson())))!;
+      expect(back.isGift, isTrue);
+      expect(back.promoId, 31);
+      expect(back.amount, 0);
+    });
+
+    test('eski saqlangan qator (promoRole yo\'q) — oddiy qator', () {
+      final json = line().toJson()
+        ..remove('promoRole')
+        ..remove('promoId');
+      final back = CartLine.fromJson(json)!;
+      expect(back.promoRole, isNull);
+      expect(back.isGift, isFalse);
+    });
+
+    test('GIFT, promoId yo\'q — qator tashlanadi', () {
+      final json = line().toJson()..['promoRole'] = 'GIFT';
+      expect(CartLine.fromJson(json), isNull);
+    });
+  });
+
+  group('CartLine.toOrderItem', () {
+    test('pullik baza qatori: uomId yo\'q, rol yo\'q', () {
+      final l = line(base: true, factor: 1, uomId: 1, qty: 3);
+      expect(l.toOrderItem(), {'productId': 9120, 'qty': 3.0});
+    });
+
+    test('pullik paket qatori: uomId bor', () {
+      expect(line(qty: 2).toOrderItem(),
+          {'productId': 9120, 'qty': 2.0, 'uomId': 12});
+    });
+
+    test('sovg\'a: promoRole va promoId bor', () {
+      const g = CartLine(
+        productId: 7,
+        name: 'g',
+        uomId: 0,
+        uomName: '',
+        factor: 1,
+        base: true,
+        qty: 1,
+        unitPrice: 0,
+        promoRole: 'GIFT',
+        promoId: 31,
+      );
+      expect(g.toOrderItem(), {
+        'productId': 7,
+        'qty': 1.0,
+        'promoRole': 'GIFT',
+        'promoId': 31,
+      });
     });
   });
 }
