@@ -342,6 +342,8 @@ class _EshopShellState extends State<EshopShell> with WidgetsBindingObserver {
         cart: cart,
         controller: controller,
         onCheckout: _openCheckout,
+        salesHold: _salesHold,
+        catalogStore: _catalog,
       ),
     );
   }

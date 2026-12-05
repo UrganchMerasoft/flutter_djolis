@@ -6,10 +6,12 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/api_config.dart';
 import '../../core/api_exception.dart';
 import '../../core/cart_store.dart';
+import '../../core/catalog_store.dart';
 import '../../core/currency.dart';
 import '../../core/l10n.dart';
 import '../../core/promotion_cart_controller.dart';
 import '../../core/promotions_store.dart';
+import '../../core/sales_hold_store.dart';
 import '../../models/product.dart';
 import '../../models/promotion.dart';
 import 'eshop_cart_page.dart';
@@ -37,6 +39,8 @@ class EshopPromotionPage extends StatefulWidget {
     required this.cart,
     required this.controller,
     required this.onCheckout,
+    this.salesHold,
+    this.catalogStore,
     this.launcher,
   });
 
@@ -45,6 +49,12 @@ class EshopPromotionPage extends StatefulWidget {
   final CartStore cart;
   final PromotionCartController controller;
   final void Function(BuildContext context) onCheckout;
+
+  /// «Итог» (savat sahifasi) ga uzatiladi: blok banneri va tugma holati.
+  final SalesHoldStore? salesHold;
+
+  /// «Итог» ga uzatiladi: qatorlardagi keshbek foizi.
+  final CatalogStore? catalogStore;
 
   /// Fayl havolasini ochadi. `null` bo'lsa tashqi ilova (`url_launcher`);
   /// testlar o'zinikini beradi.
@@ -114,6 +124,8 @@ class _EshopPromotionPageState extends State<EshopPromotionPage> {
           onCheckout: widget.onCheckout,
           promotions: widget.controller,
           promotionsStore: widget.store,
+          salesHold: widget.salesHold,
+          catalogStore: widget.catalogStore,
         ),
       );
     }

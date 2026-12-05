@@ -3,7 +3,10 @@ import 'package:flutter_djolis/api/promotions_api.dart';
 import 'package:flutter_djolis/core/cart_store.dart';
 import 'package:flutter_djolis/core/promotion_cart_controller.dart';
 import 'package:flutter_djolis/core/promotions_store.dart';
+import 'package:flutter_djolis/core/sales_hold_store.dart';
 import 'package:flutter_djolis/models/cart_line.dart';
+import 'package:flutter_djolis/models/company_info.dart';
+import 'package:flutter_djolis/models/customer_profile.dart';
 import 'package:flutter_djolis/screens/eshop/eshop_cart_page.dart';
 import 'package:flutter_djolis/screens/eshop/eshop_product_card.dart';
 import 'package:flutter_djolis/screens/eshop/eshop_product_page.dart';
@@ -112,6 +115,7 @@ Future<void> _show(
   WidgetTester tester,
   _Setup s, {
   Future<void> Function(Uri)? launcher,
+  SalesHoldStore? salesHold,
 }) async {
   tester.view.physicalSize = const Size(800, 2400);
   tester.view.devicePixelRatio = 1;
@@ -129,6 +133,7 @@ Future<void> _show(
                 cart: s.cart,
                 controller: s.controller,
                 onCheckout: (_) {},
+                salesHold: salesHold,
                 launcher: launcher,
               ),
             )),
@@ -351,6 +356,36 @@ void main() {
     expect(
       s.requests.where((r) => r == 'GET /eshop/promotions').length,
       1,
+    );
+  });
+
+  testWidgets('Итог: mijoz blokda — banner va buyurtma tugmasi o\'chiq',
+      (tester) async {
+    final s = await _setup(
+      detail: () => http.Response(_detail(), 200),
+      lines: [_line],
+      promotionId: 31,
+    );
+    final hold = SalesHoldStore(
+      loadProfile: () async => CustomerProfile.fromJson(
+          {'id': 4410, 'debts': <Object>[], 'salesHold': true}),
+      loadCompany: () async =>
+          CompanyInfo.fromJson(const {'phone': '+998 71 200 00 00'}),
+    );
+    addTearDown(hold.dispose);
+    await tester.runAsync(hold.refresh);
+    await _show(tester, s, salesHold: hold);
+
+    await tester.tap(find.text('Aksiya bo\'yicha buyurtma'));
+    await _settle(tester);
+    await tester.tap(find.text('Keyingi'));
+    await _settle(tester);
+
+    expect(find.byType(EshopCartPage), findsOneWidget);
+    expect(find.byKey(const Key('sales-hold-banner')), findsOneWidget);
+    expect(
+      tester.widget<ElevatedButton>(find.byType(ElevatedButton)).enabled,
+      isFalse,
     );
   });
 }
