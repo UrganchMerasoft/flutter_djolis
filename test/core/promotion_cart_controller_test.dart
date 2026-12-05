@@ -17,7 +17,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/api_client_helpers.dart';
 
-const _item = '{"id":31,"code":"AK","name":"10+1","summary":"s","rewardKind":"GIFT",'
+const _item =
+    '{"id":31,"code":"AK","name":"10+1","summary":"s","rewardKind":"GIFT",'
     '"dateFrom":"2026-12-01","dateTo":"2026-12-31","standalone":false}';
 
 const _detail = '{"promotion":$_item,"products":['
@@ -117,7 +118,8 @@ void main() {
 
   tearDown(() => debugPrint = savedPrint);
 
-  test('activate — darhol so\'rov; ketma-ket 3 o\'zgarish — 500 ms dan keyin bitta so\'rov',
+  test(
+      'activate — darhol so\'rov; ketma-ket 3 o\'zgarish — 500 ms dan keyin bitta so\'rov',
       () async {
     final h = await _make(lines: [_paid(1001, 2)]);
     fakeAsync((async) {
@@ -238,7 +240,8 @@ void main() {
       c.activate();
       async.flushMicrotasks();
       expect(_gift(h.cart)!.qty, 1);
-      expect(c.isFresh, isFalse, reason: 'savat o\'zgardi, javob eski savatniki');
+      expect(c.isFresh, isFalse,
+          reason: 'savat o\'zgardi, javob eski savatniki');
       async.elapse(const Duration(milliseconds: 500));
       async.flushMicrotasks();
       expect(h.evaluateCount, 2);
@@ -251,7 +254,8 @@ void main() {
     });
   });
 
-  test('sovg\'a tovari keshda yo\'q — kartochka bir marta so\'raladi, so\'ng qo\'shiladi',
+  test(
+      'sovg\'a tovari keshda yo\'q — kartochka bir marta so\'raladi, so\'ng qo\'shiladi',
       () async {
     final h = await _make(lines: [_paid(1001, 2)]);
     h.evaluate = (b, n) async => _ok(n == 1 ? _giftDue : _empty);
@@ -265,7 +269,8 @@ void main() {
     });
   });
 
-  test('kartochka ham yiqilsa — sovg\'a o\'tkazib yuboriladi, holat ready', () async {
+  test('kartochka ham yiqilsa — sovg\'a o\'tkazib yuboriladi, holat ready',
+      () async {
     final h = await _make(lines: [_paid(1001, 2)]);
     h.evaluate = (b, n) async => _ok(_giftDue);
     h.detail = () => http.Response('', 500);
@@ -288,7 +293,8 @@ void main() {
       detail: () => _ok('{"promotion":$_item,"products":[],"files":[]}'),
     ),
   ]) {
-    test('${v.name} — kartochka sessiyada bir marta so\'raladi, har evaluate da emas',
+    test(
+        '${v.name} — kartochka sessiyada bir marta so\'raladi, har evaluate da emas',
         () async {
       final h = await _make(lines: [_paid(1001, 2)]);
       h.evaluate = (b, n) async => _ok(_giftDue);
@@ -302,7 +308,8 @@ void main() {
         async.elapse(const Duration(milliseconds: 500));
         async.flushMicrotasks();
         expect(h.evaluateCount, 2);
-        expect(h.paths.where((p) => p.endsWith('/promotions/31')), hasLength(1));
+        expect(
+            h.paths.where((p) => p.endsWith('/promotions/31')), hasLength(1));
         expect(_gift(h.cart), isNull);
         expect(c.isFresh, isTrue);
         c.dispose();
@@ -359,7 +366,8 @@ void main() {
       detailGate.complete(_ok(_detail));
       async.flushMicrotasks();
       expect(_gift(h.cart), isNull, reason: 'eski savatga javob qo\'llanmaydi');
-      expect(c.status, PromotionCartStatus.loading, reason: 'yangi so\'rov navbatda');
+      expect(c.status, PromotionCartStatus.loading,
+          reason: 'yangi so\'rov navbatda');
       expect(c.result, isNull, reason: 'eski javob natija sifatida olinmaydi');
       async.elapse(const Duration(milliseconds: 500));
       async.flushMicrotasks();
@@ -368,7 +376,8 @@ void main() {
     });
   });
 
-  test('sikl: 3 avto-o\'zgarishdan keyin to\'xtaydi (Review Focus 2)', () async {
+  test('sikl: 3 avto-o\'zgarishdan keyin to\'xtaydi (Review Focus 2)',
+      () async {
     final h = await _make(lines: [_paid(1001, 2)]);
     await h.promotions.detail(31);
     // Server har safar "yana 1 dona" deydi — cheksiz sikl bo'lardi.
@@ -382,8 +391,10 @@ void main() {
         async.flushMicrotasks();
       }
       expect(_gift(h.cart)!.qty, 3);
-      expect(h.evaluateCount, 4, reason: '1 + 3 ta avto-o\'zgarishdan keyingi so\'rov');
-      expect(printed.where((m) => m.contains('PromotionCartController')), isNotEmpty);
+      expect(h.evaluateCount, 4,
+          reason: '1 + 3 ta avto-o\'zgarishdan keyingi so\'rov');
+      expect(printed.where((m) => m.contains('PromotionCartController')),
+          isNotEmpty);
       expect(c.status, PromotionCartStatus.ready);
 
       // Foydalanuvchi o'zgarishi hisobni nollaydi.
@@ -397,7 +408,8 @@ void main() {
     });
   });
 
-  test('404 kodsiz — unsupported, keyingi o\'zgarishda so\'rov yo\'q (Review Focus 3)',
+  test(
+      '404 kodsiz — unsupported, keyingi o\'zgarishda so\'rov yo\'q (Review Focus 3)',
       () async {
     final h = await _make(lines: [_paid(1001, 2)]);
     h.evaluate = (b, n) async => http.Response('', 404);
@@ -421,7 +433,8 @@ void main() {
     });
   });
 
-  test('ESHOP_PROMOTION_ENDED — promotionId tushadi, sovg\'alar ketadi, notice bor',
+  test(
+      'ESHOP_PROMOTION_ENDED — promotionId tushadi, sovg\'alar ketadi, notice bor',
       () async {
     final h = await _make(lines: [_paid(1001, 2)], promotionId: 31);
     await h.promotions.detail(31);
@@ -446,7 +459,8 @@ void main() {
       expect(_gift(h.cart), isNull);
       expect(h.cart.lines.single.productId, 1001);
       expect(c.notice, 'Aksiya tugadi');
-      expect(h.paths.where((p) => p.endsWith('/eshop/promotions')), isNotEmpty, reason: 'ro\'yxat qayta olinadi');
+      expect(h.paths.where((p) => p.endsWith('/eshop/promotions')), isNotEmpty,
+          reason: 'ro\'yxat qayta olinadi');
 
       // So'ng qayta evaluate: promotionId siz, faqat pullik qator.
       expect(h.evaluateCount, 2);
@@ -456,7 +470,8 @@ void main() {
       expect(c.isFresh, isTrue);
 
       async.elapse(const Duration(seconds: 2));
-      expect(h.evaluateCount, 2, reason: 'debounce dagi ikkinchi so\'rov yo\'q');
+      expect(h.evaluateCount, 2,
+          reason: 'debounce dagi ikkinchi so\'rov yo\'q');
       c.clearNotice();
       expect(c.notice, isNull);
       c.dispose();
@@ -489,7 +504,8 @@ void main() {
   test('403 CUSTOMER_BLOCKED — rejected', () async {
     final h = await _make(lines: [_paid(1001, 2)]);
     h.evaluate = (b, n) async => http.Response(
-        '{"status":403,"errorCode":"CUSTOMER_BLOCKED","message":"Bloklangan"}', 403);
+        '{"status":403,"errorCode":"CUSTOMER_BLOCKED","message":"Bloklangan"}',
+        403);
     fakeAsync((async) {
       final c = h.controller();
       c.activate();
@@ -585,7 +601,98 @@ void main() {
     });
   });
 
-  test('dispose — savat o\'zgarmagan bo\'lsa ham kech javob qo\'llanmaydi', () async {
+  test('beginOrder evaluate bermaydi, natija eskirmaydi (C2)', () async {
+    final h = await _make(lines: [_paid(1001, 2)]);
+    fakeAsync((async) {
+      final c = h.controller();
+      c.activate();
+      async.flushMicrotasks();
+      expect(h.evaluateCount, 1);
+      expect(c.isFresh, isTrue);
+
+      h.cart.beginOrder(fingerprint: 'f');
+      async.flushMicrotasks();
+      expect(c.status, PromotionCartStatus.ready);
+      expect(c.isFresh, isTrue, reason: '«К оплате» brutto ga o\'tmaydi');
+      h.cart.discardPendingOrder();
+      async.flushMicrotasks();
+      async.elapse(const Duration(seconds: 2));
+      async.flushMicrotasks();
+      expect(h.evaluateCount, 1);
+      expect(c.isFresh, isTrue);
+      c.dispose();
+    });
+  });
+
+  test('buyurtma yo\'lda — kontroller savatga yozmaydi (C2)', () async {
+    const gift = CartLine(
+      productId: 1002,
+      name: 'Krem B',
+      uomId: 0,
+      uomName: 'dona',
+      factor: 1,
+      base: true,
+      qty: 1,
+      unitPrice: 0,
+      promoRole: 'GIFT',
+      promoId: 31,
+    );
+    final h = await _make(lines: [_paid(1001, 2), gift], promotionId: 31);
+    await h.promotions.detail(31);
+    // Server sovg'ani kesadi (key 1 -> 0) va yana bir sovg'a so'raydi.
+    h.evaluate = (b, n) async =>
+        _ok('{"lines":[{"key":1,"promoRole":"GIFT","promoId":31,"qty":0}],'
+            '"gifts":[{"promotionId":31,"qtyDue":1,"productId":1002}],'
+            '"totalAmount":2000}');
+    fakeAsync((async) {
+      h.cart.beginOrder(fingerprint: 'f');
+      final before = CartStore.fingerprintOf(
+          lines: h.cart.lines, promotionId: h.cart.promotionId);
+      final revision = h.cart.revision;
+      final c = h.controller();
+      c.activate();
+      async.flushMicrotasks();
+      async.elapse(const Duration(seconds: 2));
+      async.flushMicrotasks();
+      expect(h.evaluateCount, 1);
+      expect(h.cart.revision, revision);
+      expect(
+          CartStore.fingerprintOf(
+              lines: h.cart.lines, promotionId: h.cart.promotionId),
+          before);
+      expect(_gift(h.cart)!.qty, 1);
+      // Natija baribir saqlanadi va ko'rsatiladi.
+      expect(c.result?.totalAmount, 2000);
+      expect(c.isFresh, isTrue);
+      c.dispose();
+    });
+  });
+
+  test('buyurtma yo\'lda — ESHOP_PROMOTION_ENDED ham savatga tegmaydi (C2)',
+      () async {
+    final h = await _make(lines: [_paid(1001, 2)], promotionId: 31);
+    h.evaluate = (b, n) async => http.Response(
+        '{"status":409,"errorCode":"DOC_BUSINESS_VIOLATION",'
+        '"businessRule":"ESHOP_PROMOTION_ENDED","message":"Aksiya tugadi",'
+        '"promotionId":31}',
+        409);
+    fakeAsync((async) {
+      h.cart.beginOrder(fingerprint: 'f');
+      final revision = h.cart.revision;
+      final c = h.controller();
+      c.activate();
+      async.flushMicrotasks();
+      async.elapse(const Duration(seconds: 2));
+      async.flushMicrotasks();
+      expect(h.cart.promotionId, 31);
+      expect(h.cart.revision, revision);
+      expect(h.evaluateCount, 1);
+      c.dispose();
+    });
+  });
+
+  test('dispose — savat o\'zgarmagan bo\'lsa ham kech javob qo\'llanmaydi',
+      () async {
     final h = await _make(lines: [_paid(1001, 2)]);
     await h.promotions.detail(31);
     h.useSlow();
@@ -621,7 +728,6 @@ class _SlowDetailStore extends PromotionsStore {
   }
 
   @override
-  Product? giftProduct(int promotionId, int productId) => _loaded
-      ? Product.fromJson(const {'id': 1002, 'name': 'Krem B'})
-      : null;
+  Product? giftProduct(int promotionId, int productId) =>
+      _loaded ? Product.fromJson(const {'id': 1002, 'name': 'Krem B'}) : null;
 }

@@ -56,7 +56,9 @@ class CartStore extends ChangeNotifier {
   int? _promotionId;
   int _revision = 0;
 
-  /// Savat har o'zgarganda (va yuklanganda) oshadi: asinxron hisob-kitob
+  /// Savat (qatorlar yoki aksiya) har o'zgarganda va yuklanganda oshadi;
+  /// buyurtma UUID sining holati ([beginOrder], [discardPendingOrder]) uni
+  /// oshirmaydi. Asinxron hisob-kitob
   /// (masalan aksiya `evaluate`) natija qaytganda savat o'zgargan-o'zgarmaganini
   /// shu bilan biladi.
   int get revision => _revision;
@@ -67,6 +69,19 @@ class CartStore extends ChangeNotifier {
   void _changed() {
     _revision++;
     notifyListeners();
+  }
+
+  /// Qatorlar tugagan bo'lsa savatning aksiyasi ham tushadi (saqlanadi).
+  ///
+  /// Mijoz uchun bo'sh savat — oddiy savat: aksiya kartochkasidan chiqib
+  /// ketgandan keyin yig'ilgan keyingi buyurtmaga eski `promotionId` yopishib
+  /// qolmasligi kerak (§9.5). Faqat qator **olib tashlaydigan** yo'llarda
+  /// chaqiriladi: [setPromotion] bo'sh savatga aksiya qo'yishi mumkin
+  /// («Заказать по акции»).
+  Future<void> _dropPromotionIfEmpty() async {
+    if (_lines.isNotEmpty || _promotionId == null) return;
+    _promotionId = null;
+    await _persistPromotion();
   }
 
   /// Savat qatorlari. O'zgartirilmaydigan ko'rinish: qator qo'shish faqat
@@ -88,17 +103,21 @@ class CartStore extends ChangeNotifier {
     return sum;
   }
 
-  /// Savatning valyutasi: birinchi qatorning valyutasi.
+  /// Savatning valyutasi: birinchi pullik qatorning valyutasi.
   ///
-  /// Savat bo'sh bo'lsa yoki qatorlar har xil valyutada bo'lsa `null` — bunda
+  /// Sovg'a qatorlari hisobga olinmaydi: ular bepul va valyutasi kelmasligi
+  /// (yoki boshqa bo'lishi) mumkin — savatning valyutasini buzmasligi kerak.
+  ///
+  /// Pullik qator bo'lmasa yoki ular har xil valyutada bo'lsa `null` — bunda
   /// UI bitta valyuta belgisini ko'rsatmasligi kerak. Amalda katalog bitta
   /// valyutada keladi (`CatalogSnapshot.currencyId`), shuning uchun aralash
   /// savat faqat valyuta almashgandan keyin qolgan eski qatorlardan chiqadi.
   String? get currencyId {
-    if (_lines.isEmpty) return null;
-    final first = _lines.first.currencyId;
+    final paid = _lines.where((l) => !l.isGift);
+    if (paid.isEmpty) return null;
+    final first = paid.first.currencyId;
     if (first == null) return null;
-    for (final line in _lines) {
+    for (final line in paid) {
       if (line.currencyId != first) return null;
     }
     return first;
@@ -220,7 +239,8 @@ class CartStore extends ChangeNotifier {
   }
 
   /// Qatorni o'chiradi. Bunday qator bo'lmasa hech narsa qilmaydi (saqlash ham,
-  /// xabar ham yo'q — bekorga qayta qurilish bo'lmasin).
+  /// xabar ham yo'q — bekorga qayta qurilish bo'lmasin). Oxirgi qator
+  /// o'chsa aksiya ham tushadi.
   Future<void> remove(
     int productId,
     int uomId, {
@@ -233,6 +253,7 @@ class CartStore extends ChangeNotifier {
     );
     if (_lines.length == before) return;
     await _persistLines();
+    await _dropPromotionIfEmpty();
     _changed();
   }
 
@@ -249,6 +270,7 @@ class CartStore extends ChangeNotifier {
 
   /// Hamma qatorni bir yo'la almashtiradi: bitta saqlash, bitta
   /// `notifyListeners`, `revision` +1. Qoidalar [addOrUpdate] dagidek.
+  /// Qator qolmasa aksiya ham tushadi.
   Future<void> replaceLines(List<CartLine> lines) async {
     for (final l in lines) {
       _validate(l);
@@ -264,6 +286,7 @@ class CartStore extends ChangeNotifier {
       ..clear()
       ..addAll(lines);
     await _persistLines();
+    await _dropPromotionIfEmpty();
     _changed();
   }
 
@@ -278,6 +301,7 @@ class CartStore extends ChangeNotifier {
     if (clearId) _promotionId = null;
     await _persistLines();
     await _persistPromotion();
+    await _dropPromotionIfEmpty();
     _changed();
   }
 
@@ -374,7 +398,11 @@ class CartStore extends ChangeNotifier {
     // ketadi: SharedPreferences qiymatni xotira keshiga darhol qo'yadi,
     // diskka yozish keyin tugaydi.
     unawaited(_persistPendingOrder());
-    _changed();
+    // `revision` oshmaydi: qatorlar o'zgarmadi. Aks holda aksiya kontrolleri
+    // buyurtma yo'lda turganda qayta `evaluate` qilib savatni (masalan
+    // sovg'ani) o'zgartirishi, retry esa yangi UUID olib ikkinchi buyurtma
+    // yaratishi mumkin edi.
+    notifyListeners();
     return fresh;
   }
 
@@ -408,7 +436,8 @@ class CartStore extends ChangeNotifier {
     _pendingOrderId = null;
     _pendingFingerprint = null;
     await _persistPendingOrder();
-    _changed();
+    // Qatorlar o'zgarmadi — `revision` oshmaydi (qarang [beginOrder]).
+    notifyListeners();
   }
 
   Future<void> _persistLines() async {
@@ -464,14 +493,14 @@ class CartStore extends ChangeNotifier {
     int? promotionId,
   }) {
     final sorted = [...lines]..sort((a, b) {
-      final byProduct = a.productId.compareTo(b.productId);
-      if (byProduct != 0) return byProduct;
-      final byUom = a.uomId.compareTo(b.uomId);
-      if (byUom != 0) return byUom;
-      final byRole = (a.promoRole ?? '').compareTo(b.promoRole ?? '');
-      if (byRole != 0) return byRole;
-      return (a.promoId ?? 0).compareTo(b.promoId ?? 0);
-    });
+        final byProduct = a.productId.compareTo(b.productId);
+        if (byProduct != 0) return byProduct;
+        final byUom = a.uomId.compareTo(b.uomId);
+        if (byUom != 0) return byUom;
+        final byRole = (a.promoRole ?? '').compareTo(b.promoRole ?? '');
+        if (byRole != 0) return byRole;
+        return (a.promoId ?? 0).compareTo(b.promoId ?? 0);
+      });
     // JSON: maydon ichidagi `|` yoki `,` ikki xil holatni bir xil satrga
     // keltirib qo'ymasin (izohni mijoz yozadi).
     return jsonEncode([

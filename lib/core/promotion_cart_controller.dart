@@ -91,6 +91,11 @@ class PromotionCartController extends ChangeNotifier {
   /// [_autoChanges] nollanadi.
   int? _ownRevision;
 
+  /// [_onCartChanged] oxirgi ko'rgan `cart.revision`. `revision` oshmagan
+  /// xabar (masalan [CartStore.beginOrder]) qatorlarni o'zgartirmagan — yangi
+  /// so'rov kerak emas.
+  int? _seenRevision;
+
   /// Ruling B: kartochkasi shu sessiyada allaqachon so'ralgan aksiyalar.
   /// Kartochka sovg'a tovarini bermasa (yoki yiqilsa) ham har `evaluate` da
   /// qayta so'ralmaydi. Aksiya tugaganda (`forget`) id chiqariladi.
@@ -121,6 +126,7 @@ class PromotionCartController extends ChangeNotifier {
     if (_disposed) return;
     _activeCount++;
     if (_activeCount != 1) return;
+    _seenRevision = _cart.revision;
     _cart.addListener(_onCartChanged);
     unawaited(_evaluate());
   }
@@ -161,6 +167,8 @@ class PromotionCartController extends ChangeNotifier {
 
   void _onCartChanged() {
     if (_disposed || _status == PromotionCartStatus.unsupported) return;
+    if (_cart.revision == _seenRevision) return;
+    _seenRevision = _cart.revision;
     _timer?.cancel();
     _timer = null;
     if (_cart.isEmpty) {
@@ -271,16 +279,30 @@ class PromotionCartController extends ChangeNotifier {
       try {
         await _promotions.detail(id);
       } catch (e) {
-        debugPrint('PromotionCartController: aksiya $id kartochkasi olinmadi ($e)');
+        debugPrint(
+            'PromotionCartController: aksiya $id kartochkasi olinmadi ($e)');
       }
     }
   }
 
+  /// Buyurtma yo'lda (`clientRequestId` olingan, javob hali yo'q yoki
+  /// yo'qolgan): savatga yozib bo'lmaydi. Qatorlar o'zgarsa barmoq izi ham
+  /// o'zgaradi, retry yangi UUID oladi va saqlangan buyurtma ikkilanadi.
+  bool get _orderPending => _cart.pendingOrderId != null;
+
   /// Javobni savatga yozadi — ketma-ket [_maxAutoChanges] martagacha.
+  /// Buyurtma yo'lda bo'lsa yozmaydi ([_orderPending]); natija baribir
+  /// [result] da ko'rsatiladi.
   Future<void> _applyOwnChange(int revision, List<CartLine> next) async {
+    if (_orderPending) {
+      debugPrint('PromotionCartController: buyurtma yo\'lda — savat '
+          'o\'zgartirilmaydi');
+      return;
+    }
     if (revision != _ownRevision) _autoChanges = 0;
     if (_autoChanges >= _maxAutoChanges) {
-      debugPrint('PromotionCartController: ketma-ket $_autoChanges avto-o\'zgarish — '
+      debugPrint(
+          'PromotionCartController: ketma-ket $_autoChanges avto-o\'zgarish — '
           'savat endi o\'zgartirilmaydi (sikl himoyasi)');
       return;
     }
@@ -293,7 +315,8 @@ class PromotionCartController extends ChangeNotifier {
     }
   }
 
-  Future<void> _onApiError(ApiException e, int revision, int? sentPromotionId) async {
+  Future<void> _onApiError(
+      ApiException e, int revision, int? sentPromotionId) async {
     if (e.isEndpointMissing) {
       _status = PromotionCartStatus.unsupported;
       _rejection = null;
@@ -305,7 +328,9 @@ class PromotionCartController extends ChangeNotifier {
 
     if (e.isPromotionGone) {
       final id = parseIntField(e.extra['promotionId']) ?? sentPromotionId;
-      if (id != null) {
+      // Buyurtma yo'lda: aksiyani savatdan olmaymiz (barmoq izi o'zgaradi).
+      // Buni buyurtma javobi hal qiladi (checkout'dagi `409` ishlovi).
+      if (id != null && !_orderPending) {
         try {
           await _cart.dropPromotion(id);
         } catch (err) {
