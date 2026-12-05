@@ -28,6 +28,7 @@ import 'eshop_dashboard_page.dart';
 import 'eshop_notifications_page.dart';
 import 'eshop_orders_page.dart';
 import 'eshop_profile_page.dart';
+import 'eshop_promotions_page.dart';
 import 'eshop_product_page.dart';
 
 /// Yangi `/eshop` ekranlarini bir joyga bog'laydigan qobiq.
@@ -385,6 +386,17 @@ class _EshopShellState extends State<EshopShell> with WidgetsBindingObserver {
           // Qator **faqat** `cardApi: true` bo'lganda chiziladi — buni
           // profil ekranining o'zi hal qiladi (§8.5.7, Q159).
           onOpenCards: (ctx) => _push(ctx, const EshopCardBookPage()),
+          promotions: _promotionsStore,
+          onOpenPromotions: _promotionsStore == null
+              ? null
+              : (ctx) => _push(
+                    ctx,
+                    EshopPromotionsPage(
+                      store: _promotionsStore!,
+                      // Aksiya kartochkasi keyingi vazifada ochiladi.
+                      onOpen: (context, id) {},
+                    ),
+                  ),
         );
     }
   }

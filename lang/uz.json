@@ -663,5 +663,10 @@
   "promo_to_pay": "To'lov uchun",
   "promo_discount": "Aksiya chegirmasi",
   "promo_benefit": "Sizning foydangiz",
-  "promo_gift_choose_title": "Sovg'ani tanlang"
+  "promo_gift_choose_title": "Sovg'ani tanlang",
+  "promo_until": "{date} gacha",
+  "promo_only_from_card": "Faqat aksiyadagi buyurtmada",
+  "promo_used_up": "Siz allaqachon foydalangansiz",
+  "promo_more": "Batafsil",
+  "promo_empty_now": "Hozircha aksiyalar yo'q"
 }

@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_djolis/api/dashboard_api.dart';
 import 'package:flutter_djolis/api/payments_api.dart';
+import 'package:flutter_djolis/api/promotions_api.dart';
+import 'package:flutter_djolis/core/promotions_store.dart';
 import 'package:flutter_djolis/core/mysettings.dart';
 import 'package:flutter_djolis/screens/eshop/eshop_profile_page.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
@@ -85,9 +87,10 @@ void main() {
     void Function(BuildContext)? onOpenOrders,
     void Function(BuildContext)? onOpenClients,
     void Function(BuildContext)? onOpenCards,
+    PromotionsStore? promotions,
+    void Function(BuildContext)? onOpenPromotions,
     TargetPlatform? platform,
   }) async {
-
     // Ekran endi eski ekrandagidek uzun (avatar + har maydon alohida karta +
     // menyu qatorlari + tugma): 800x600 sinov oynasida pastdagi qatorlarni
     // `ListView` hali qurmaydi. Oyna balandroq qilinadi — assertlar
@@ -109,9 +112,8 @@ void main() {
           // emas, tema orqali beramiz: u test tugaganda o'zi ketadi va
           // boshqa testlarga ta'sir qilmaydi.
           home: Theme(
-            data: platform == null
-                ? ThemeData()
-                : ThemeData(platform: platform),
+            data:
+                platform == null ? ThemeData() : ThemeData(platform: platform),
             child: EshopProfilePage(
               api: api,
               paymentsApi: payments,
@@ -119,6 +121,8 @@ void main() {
               onOpenOrders: onOpenOrders,
               onOpenClients: onOpenClients,
               onOpenCards: onOpenCards,
+              promotions: promotions,
+              onOpenPromotions: onOpenPromotions,
             ),
           ),
         ),
@@ -129,8 +133,7 @@ void main() {
 
   /// Doim bir xil javob beradigan ishlov beruvchi; chaqirilgan yo'llarni
   /// [calls] ga yozadi.
-  MockClientHandler always(String body, {List<String>? calls}) =>
-      (req) async {
+  MockClientHandler always(String body, {List<String>? calls}) => (req) async {
         calls?.add(req.url.path);
         return http.Response(body, 200);
       };
@@ -157,7 +160,8 @@ void main() {
       (tester) async {
     await show(
       tester,
-      always(_profileJson(phone: 'null', address: 'null', priceTypeName: 'null')),
+      always(
+          _profileJson(phone: 'null', address: 'null', priceTypeName: 'null')),
     );
     await tester.pumpAndSettle();
 
@@ -193,7 +197,8 @@ void main() {
       (tester) async {
     await show(
       tester,
-      always(_profileJson(warehouse: ',"warehouseId":null,"warehouseName":null')),
+      always(
+          _profileJson(warehouse: ',"warehouseId":null,"warehouseName":null')),
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('profile-warehouse')), findsNothing);
@@ -383,8 +388,8 @@ void main() {
     await tester.tap(find.byKey(const Key('profile-delete-account')));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('profile-delete-account-dialog')),
-        findsOneWidget);
+    expect(
+        find.byKey(const Key('profile-delete-account-dialog')), findsOneWidget);
     expect(find.text('djolis@djolis.com'), findsOneWidget);
     // Endpoint yo'q (N10): dialogda «o'chirish» harakati bo'lmaydi.
     expect(find.byKey(const Key('profile-delete-account-ok')), findsOneWidget);
@@ -453,8 +458,7 @@ void main() {
     expect(find.text('+998901234567'), findsOneWidget);
   });
 
-  testWidgets('serverning telefoni saqlangandan ustun turadi',
-      (tester) async {
+  testWidgets('serverning telefoni saqlangandan ustun turadi', (tester) async {
     settings.eshopPhone = '+998901234567';
     await show(tester, always(_profileJson(phone: '"+998335557788"')));
     await tester.pumpAndSettle();
@@ -662,6 +666,54 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('profile-cards')), findsNothing);
+    });
+  });
+
+  group('Mening aksiyalarim qatori', () {
+    Future<PromotionsStore> store(http.Response Function() respond) async {
+      final api = PromotionsApi(
+        makeClient(await loggedInSession(), (req) async => respond()),
+      );
+      return PromotionsStore(api);
+    }
+
+    const item = '{"id":31,"code":"AK","name":"10+1","summary":"s",'
+        '"rewardKind":"GIFT","dateFrom":"2026-12-01",'
+        '"dateTo":"2026-12-31","standalone":false}';
+
+    testWidgets('unsupported — profil qatori yo\'q', (tester) async {
+      final s = await store(() => http.Response('', 404));
+      await show(tester, always(_profileJson()),
+          promotions: s, onOpenPromotions: (_) {});
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('profile-promotions')), findsNothing);
+    });
+
+    testWidgets('available — qator bor, bosilsa ro\'yxat', (tester) async {
+      final s = await store(() => http.Response('[$item]', 200));
+      var opened = 0;
+      await show(tester, always(_profileJson()),
+          promotions: s, onOpenPromotions: (_) => opened++);
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+
+      final row = find.byKey(const Key('profile-promotions'));
+      expect(row, findsOneWidget);
+      expect(find.byIcon(Icons.card_giftcard), findsOneWidget);
+      await tester.ensureVisible(row);
+      await tester.tap(row);
+      expect(opened, 1);
+    });
+
+    testWidgets('chaqiruvchi funksiya bermasa qator yo\'q', (tester) async {
+      final s = await store(() => http.Response('[$item]', 200));
+      await show(tester, always(_profileJson()), promotions: s);
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('profile-promotions')), findsNothing);
     });
   });
 }

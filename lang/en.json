@@ -666,5 +666,10 @@
   "promo_to_pay": "To pay",
   "promo_discount": "Promotion discount",
   "promo_benefit": "Your benefit",
-  "promo_gift_choose_title": "Choose a gift"
+  "promo_gift_choose_title": "Choose a gift",
+  "promo_until": "until {date}",
+  "promo_only_from_card": "Only when ordering from the promotion",
+  "promo_used_up": "You have already used it",
+  "promo_more": "Details",
+  "promo_empty_now": "No promotions right now"
 }

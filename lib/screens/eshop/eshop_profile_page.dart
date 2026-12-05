@@ -11,6 +11,7 @@ import '../../core/eshop_runtime.dart';
 import '../../core/l10n.dart';
 import '../../core/api_config.dart';
 import '../../core/mysettings.dart';
+import '../../core/promotions_store.dart';
 import '../../models/customer_profile.dart';
 import '../../services/utils.dart';
 import 'eshop_theme.dart';
@@ -48,7 +49,6 @@ import 'eshop_theme.dart';
 ///
 /// - **Bank kartalari menyusi** — karta ma'lumoti boshqa hech qachon ilovaga
 ///   kelmaydi (§9.5); to'lov Payme/Click sahifasida bo'ladi.
-/// - **Aksiya / promo menyusi** — endpointi yo'q, rejada ham yo'q (Q139).
 /// - **«Mijozlardan buyurtmalar» menyusi** — bekor qilingan (Q136).
 /// - **«Ilovani ulashish»** — ekrani yo'q.
 /// - **`payInfo`** (to'lov eslatmasi kartasi) — serverda bunday maydon ham,
@@ -66,6 +66,8 @@ class EshopProfilePage extends StatefulWidget {
     this.onOpenOrders,
     this.onOpenClients,
     this.onOpenCards,
+    this.promotions,
+    this.onOpenPromotions,
   });
 
   /// Testlar o'z klientini beradi; `null` bo'lsa [Eshop.instance] ustida
@@ -100,6 +102,14 @@ class EshopProfilePage extends StatefulWidget {
   /// butunlay ilova zimmasida.
   final void Function(BuildContext)? onOpenCards;
 
+  /// «Мои акции» — eski `profile_page.dart` dagi `my_discounts` qatori.
+  ///
+  /// Qator faqat server aksiyalarni bilganda (`available`) va chaqiruvchi
+  /// [onOpenPromotions] bergan bo'lsa chiziladi; profil ochilganda ro'yxat
+  /// yuklanadi.
+  final PromotionsStore? promotions;
+  final void Function(BuildContext)? onOpenPromotions;
+
   /// Chiqish tugaganda chaqiriladi — navigatsiya shu yerda emas, chaqiruvchida
   /// turadi: profil ekrani undan keyin qaysi ekran ochilishini bilmaydi.
   final void Function(BuildContext)? onLoggedOut;
@@ -126,6 +136,9 @@ class _EshopProfilePageState extends State<EshopProfilePage> {
   @override
   void initState() {
     super.initState();
+    widget.promotions?.addListener(_promotionsChanged);
+    final promotions = widget.promotions;
+    if (promotions != null) unawaited(promotions.load());
     final injected = widget.api;
     if (injected != null) {
       _api = injected;
@@ -135,6 +148,16 @@ class _EshopProfilePageState extends State<EshopProfilePage> {
     } else {
       _bootstrap();
     }
+  }
+
+  @override
+  void dispose() {
+    widget.promotions?.removeListener(_promotionsChanged);
+    super.dispose();
+  }
+
+  void _promotionsChanged() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _bootstrap() async {
@@ -245,8 +268,9 @@ class _EshopProfilePageState extends State<EshopProfilePage> {
       ),
       // Klient hali qurilmagan (`Eshop.instance` kutilyapti) — foydalanuvchi
       // uchun bu ham yuklanish.
-      body:
-          _api == null || (_loading && _firstLoad) ? const EshopLoader() : _body(),
+      body: _api == null || (_loading && _firstLoad)
+          ? const EshopLoader()
+          : _body(),
     );
   }
 
@@ -476,6 +500,7 @@ class _EshopProfilePageState extends State<EshopProfilePage> {
     final openOrders = widget.onOpenOrders;
     final openClients = widget.onOpenClients;
     final openCards = widget.onOpenCards;
+    final openPromotions = widget.onOpenPromotions;
     final rows = <Widget>[
       _MenuRow(
         key: const Key('profile-language'),
@@ -483,6 +508,15 @@ class _EshopProfilePageState extends State<EshopProfilePage> {
         label: tr(context, 'language'),
         onTap: () => _selectLanguage(settings),
       ),
+      // «Мои акции» — eski ekranda tildan keyingi qator (`Icons.card_giftcard`).
+      if (openPromotions != null &&
+          widget.promotions?.availability == PromotionsAvailability.available)
+        _MenuRow(
+          key: const Key('profile-promotions'),
+          icon: Icons.card_giftcard,
+          label: tr(context, 'my_discounts'),
+          onTap: () => openPromotions(context),
+        ),
       if (openOrders != null)
         _MenuRow(
           key: const Key('profile-orders'),
@@ -629,7 +663,8 @@ class _EshopProfilePageState extends State<EshopProfilePage> {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
       decoration: BoxDecoration(
-        color: selected ? Colors.blue.withValues(alpha: 0.1) : Colors.transparent,
+        color:
+            selected ? Colors.blue.withValues(alpha: 0.1) : Colors.transparent,
         borderRadius: BorderRadius.circular(15),
         border: Border.all(
           color: selected
@@ -814,6 +849,7 @@ class _Language {
   final String code;
   final String country;
   final String flag;
+
   /// Til nomi o'z yozuvida chiqadi (interfeys tilidan qat'i nazar), shuning
   /// uchun matn emas, tarjima kaliti.
   final String nameKey;
@@ -942,7 +978,8 @@ class _FullScreenError extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.cloud_off_outlined, size: 56, color: Colors.grey.shade500),
+            Icon(Icons.cloud_off_outlined,
+                size: 56, color: Colors.grey.shade500),
             const SizedBox(height: 16),
             Text(
               tr(context, 'profile_load_failed'),

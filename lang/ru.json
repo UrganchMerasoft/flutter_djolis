@@ -666,5 +666,10 @@
   "promo_to_pay": "К оплате",
   "promo_discount": "Скидка по акции",
   "promo_benefit": "Ваша выгода",
-  "promo_gift_choose_title": "Выберите подарок"
+  "promo_gift_choose_title": "Выберите подарок",
+  "promo_until": "до {date}",
+  "promo_only_from_card": "Только при заказе из акции",
+  "promo_used_up": "Вы уже воспользовались",
+  "promo_more": "Подробнее",
+  "promo_empty_now": "Сейчас акций нет"
 }

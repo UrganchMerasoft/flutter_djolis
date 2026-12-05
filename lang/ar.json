@@ -645,5 +645,10 @@
   "promo_to_pay": "المبلغ المستحق",
   "promo_discount": "خصم العرض",
   "promo_benefit": "وفرك",
-  "promo_gift_choose_title": "اختر هدية"
+  "promo_gift_choose_title": "اختر هدية",
+  "promo_until": "حتى {date}",
+  "promo_only_from_card": "فقط عند الطلب من العرض",
+  "promo_used_up": "لقد استخدمته بالفعل",
+  "promo_more": "التفاصيل",
+  "promo_empty_now": "لا توجد عروض حالياً"
 }
