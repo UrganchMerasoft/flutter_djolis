@@ -114,6 +114,8 @@ MockClientHandler backend({
   FutureOr<http.Response> Function(int call)? onOrder,
   List<Map<String, dynamic>>? orderBodies,
   List<Map<String, Object?>> cashbackWallets = const [],
+  Map<String, Object?>? cashbackRate,
+  List<Map<String, Object?>> campaigns = const [],
   List<String>? paths,
 }) {
   var locationCalls = 0;
@@ -136,6 +138,11 @@ MockClientHandler backend({
         });
       case '/eshop/cashback':
         return _json(cashbackWallets);
+      // Kurs berilmasa — deploydan oldingi `404` (faqat foiz).
+      case '/eshop/cashback/rate' when cashbackRate != null:
+        return _json(cashbackRate);
+      case '/eshop/cashback/campaigns':
+        return _json(campaigns);
       case '/eshop/categories':
       case '/eshop/brands':
         return _json(const <Object>[]);
@@ -1255,6 +1262,94 @@ void main() {
       // Format savat ekranidagi bilan bir xil (ru guruhlash).
       expect(
         find.text('  ( ${_money.format(84630)} UZS )'),
+        findsOneWidget,
+      );
+    });
+
+    const rate = {
+      'enabled': true,
+      'orderCurrencyId': 'UZS',
+      'cashbackCurrencyId': 'UZS',
+      'rate': 1,
+      'date': '2026-12-11',
+    };
+
+    testWidgets('kurs bilan keshbek summasi pastki panelda (§22.17)',
+        (tester) async {
+      await pumpCheckout(
+        tester,
+        handler: backend(products: cashbackCatalog, cashbackRate: rate),
+        lines: [_baseLine],
+      );
+
+      // 2 × 12 000 × 2 % = 480.
+      final row = tester.widget<Text>(
+          find.byKey(const ValueKey('checkout-cashback')));
+      expect(row.data, '480 UZS');
+      expect(find.text('—'), findsNothing);
+    });
+
+    testWidgets('juma: «shundan Juma bonusi» jami ichida', (tester) async {
+      await pumpCheckout(
+        tester,
+        handler: backend(
+          products: const [
+            {
+              'id': 1,
+              'name': 'Shampun',
+              'currencyId': 'UZS',
+              'unitPrice': 12000,
+              'cashbackPercent': 9,
+              'cashbackExtraPercent': 2,
+            },
+          ],
+          cashbackRate: rate,
+          campaigns: const [
+            {'id': 1, 'name': 'Juma bonusi', 'extraPercent': 2},
+          ],
+        ),
+        lines: [_baseLine],
+      );
+
+      // 24 000 × 9 % = 2 160; shundan 2 % = 480.
+      final row = tester.widget<Text>(
+          find.byKey(const ValueKey('checkout-cashback')));
+      expect(row.data, '${_money.format(2160)} UZS');
+      expect(find.text('shundan Juma bonusi: 480 UZS'), findsOneWidget);
+    });
+
+    testWidgets('kurs yo\'q (404) — faqat foiz', (tester) async {
+      await pumpCheckout(
+        tester,
+        handler: backend(products: cashbackCatalog),
+        lines: [_baseLine],
+      );
+
+      final row = tester.widget<Text>(
+          find.byKey(const ValueKey('checkout-cashback')));
+      expect(row.data, '2%');
+    });
+
+    testWidgets('CASHBACK tanlansa keshbek berilmasligi aytiladi',
+        (tester) async {
+      await pumpCheckout(
+        tester,
+        handler: backend(
+          products: cashbackCatalog,
+          cashbackRate: rate,
+          cashbackWallets: const [
+            {'currencyId': 'UZS', 'balance': 90000, 'available': 84630},
+          ],
+        ),
+        lines: [_baseLine],
+      );
+
+      await tester.tap(find.text('Keshbek orqali to\'lash'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('checkout-cashback')), findsNothing);
+      expect(
+        find.text('Keshbek bilan to\'langan buyurtmaga keshbek berilmaydi'),
         findsOneWidget,
       );
     });

@@ -8,6 +8,9 @@ import 'package:flutter_djolis/core/promotions_store.dart';
 import 'package:flutter_djolis/models/promotion_evaluation.dart';
 import 'package:flutter_djolis/screens/eshop/eshop_promotion_panel.dart';
 import 'package:flutter_djolis/core/cart_store.dart';
+import 'package:flutter_djolis/core/cashback_rate_store.dart';
+import 'package:flutter_djolis/core/decimal.dart';
+import 'package:flutter_djolis/models/cashback.dart';
 import 'package:flutter_djolis/core/catalog_store.dart';
 import 'package:flutter_djolis/core/sales_hold_store.dart';
 import 'package:flutter_djolis/models/company_info.dart';
@@ -85,6 +88,7 @@ Future<void> pumpPage(
   CatalogStore? catalogStore,
   SalesHoldStore? salesHold,
   PromotionCartController? promotions,
+  CashbackRateStore? cashbackRate,
 }) async {
   await tester.pumpWidget(localizedApp(
     home: EshopCartPage(
@@ -93,6 +97,7 @@ Future<void> pumpPage(
       catalogStore: catalogStore,
       salesHold: salesHold,
       promotions: promotions,
+      cashbackRate: cashbackRate,
     ),
   ));
   await tester.pumpAndSettle();
@@ -152,7 +157,8 @@ CartLine giftLine({int productId = 1002}) => CartLine(
     );
 
 /// Bitta mahsulotli katalog — savat keshbek foizini shundan o'qiydi.
-Future<CatalogStore> makeCatalog({double? cashbackPercent}) async {
+Future<CatalogStore> makeCatalog(
+    {double? cashbackPercent, double? cashbackExtraPercent}) async {
   final session = await loggedInSession();
   final store = CatalogStore(CatalogApi(makeClient(session, (request) async {
     if (request.url.path == '/eshop/products/all') {
@@ -169,6 +175,8 @@ Future<CatalogStore> makeCatalog({double? cashbackPercent}) async {
               'currencyId': 'UZS',
               'unitPrice': 12000,
               if (cashbackPercent != null) 'cashbackPercent': cashbackPercent,
+              if (cashbackExtraPercent != null)
+                'cashbackExtraPercent': cashbackExtraPercent,
             },
           ],
         }),
@@ -505,10 +513,9 @@ void main() {
       expect(find.text('7%'), findsOneWidget);
     });
 
-    testWidgets('faqat foiz ko\'rsatiladi, summa emas', (tester) async {
-      // Keshbek summasini server buyurtma saqlanganda hisoblaydi; savat
-      // uchun bunday son yo'q (N23), shuning uchun ekran uni o'zi
-      // hisoblamasligi kerak.
+    testWidgets('kurs yo\'q — faqat foiz, summa emas', (tester) async {
+      // Kurs (`GET /eshop/cashback/rate`, §22.17) ma'lum bo'lmasa summani
+      // hisoblashga asos yo'q: ekran uni o'ylab topmasligi kerak.
       final store = await makeStore([packLine()]);
       final catalog = await makeCatalog(cashbackPercent: 7);
 
@@ -536,6 +543,88 @@ void main() {
       await pumpPage(tester, store);
 
       expect(find.textContaining('%'), findsNothing);
+    });
+  });
+
+  group('keshbek summasi (§22.17, kurs bilan)', () {
+    Future<CashbackRateStore> rateStore({String? campaign}) async {
+      final store = CashbackRateStore(
+        () async => CashbackRate(
+          enabled: true,
+          orderCurrencyId: 'UZS',
+          cashbackCurrencyId: 'UZS',
+          rate: Decimal.tryParse('1'),
+        ),
+        loadCampaignName: () async => campaign,
+      );
+      await store.refresh();
+      return store;
+    }
+
+    testWidgets('qatorda summa, panelda jami valyuta bilan', (tester) async {
+      final store = await makeStore([packLine()]);
+      final catalog = await makeCatalog(cashbackPercent: 7);
+      final rate = await rateStore();
+      addTearDown(rate.dispose);
+
+      await pumpPage(tester, store, catalogStore: catalog, cashbackRate: rate);
+
+      // 2 кор × 12 × 12 000 = 288 000; 7 % = 20 160.
+      expect(find.byKey(const ValueKey('cart-line-cashback-1-7')), findsOneWidget);
+      expect(find.text(_money.format(20160)), findsOneWidget);
+      expect(find.text('Keshbek: ${_money.format(20160)} UZS'), findsOneWidget);
+      expect(find.text('7%'), findsNothing);
+      expect(find.byKey(const ValueKey('cart-cashback-bonus')), findsNothing);
+    });
+
+    testWidgets('juma ulushi jami ichida, kampaniya nomi bilan', (tester) async {
+      final store = await makeStore([packLine()]);
+      final catalog =
+          await makeCatalog(cashbackPercent: 9, cashbackExtraPercent: 2);
+      final rate = await rateStore(campaign: 'Juma bonusi');
+      addTearDown(rate.dispose);
+
+      await pumpPage(tester, store, catalogStore: catalog, cashbackRate: rate);
+
+      // 288 000 × 9 % = 25 920; shundan 2 % = 5 760.
+      expect(find.text('Keshbek: ${_money.format(25920)} UZS'), findsOneWidget);
+      expect(find.text('shundan Juma bonusi: ${_money.format(5760)} UZS'),
+          findsOneWidget);
+    });
+
+    testWidgets('kampaniya nomi kelmasa umumiy «bugungi bonus»', (tester) async {
+      final store = await makeStore([packLine()]);
+      final catalog =
+          await makeCatalog(cashbackPercent: 9, cashbackExtraPercent: 2);
+      final rate = await rateStore();
+      addTearDown(rate.dispose);
+
+      await pumpPage(tester, store, catalogStore: catalog, cashbackRate: rate);
+
+      expect(find.text('shundan bugungi bonus: ${_money.format(5760)} UZS'),
+          findsOneWidget);
+    });
+
+    testWidgets('aksiya chegirmasi bor — summa o\'ylab topilmaydi, faqat foiz',
+        (tester) async {
+      final store = await makeStore([packLine()]);
+      final catalog = await makeCatalog(cashbackPercent: 7);
+      final rate = await rateStore();
+      addTearDown(rate.dispose);
+      final promo = await FakePromotions.make(store);
+      promo.fakeResult = PromotionEvaluation.fromJson({
+        'subtotalAmount': 288000,
+        'discountAmount': 38000,
+        'totalAmount': 250000,
+        'currencyId': 'UZS',
+      });
+
+      await pumpPage(tester, store,
+          catalogStore: catalog, cashbackRate: rate, promotions: promo);
+
+      expect(find.text('7%'), findsOneWidget);
+      expect(find.text('Keshbek 7%'), findsOneWidget);
+      expect(find.text(_money.format(20160)), findsNothing);
     });
   });
 

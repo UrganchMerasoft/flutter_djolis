@@ -1,3 +1,4 @@
+import '../core/decimal.dart';
 import '../core/parsing.dart';
 
 /// `GET /eshop/cashback` ning bitta elementi (§3) — bitta valyutadagi keshbek
@@ -274,5 +275,72 @@ class CashbackHistoryEntry {
     final id = parseIntField(raw['id']);
     if (id == null || id <= 0) return null;
     return CashbackHistoryEntry.fromJson(raw);
+  }
+}
+
+/// `GET /eshop/cashback/rate` (2026-11-17, §22.17 1-qism) — buyurtma
+/// valyutasidan keshbek valyutasiga bugungi ko'paytuvchi.
+///
+/// Savat, mahsulot sahifasi va checkout keshbek summasini shu bilan
+/// `cashbackForLine` formulasida hisoblaydi. Endpoint deploy qilinmaguncha
+/// `404` beradi — bu [unknown], ya'ni `rate: null` bilan bir xil: faqat foiz
+/// ko'rsatiladi.
+class CashbackRate {
+  const CashbackRate({
+    this.enabled,
+    this.orderCurrencyId,
+    this.cashbackCurrencyId,
+    this.rate,
+    this.date,
+  });
+
+  /// Endpoint javob bermadi (`404`): keshbek yoqilgan-yo'qligini katalog
+  /// aytadi, summa hisoblanmaydi.
+  static const CashbackRate unknown = CashbackRate();
+
+  /// `false` — kompaniyada keshbek o'chiq: hech qanday keshbek chizilmaydi.
+  /// `null` — noma'lum ([unknown]).
+  final bool? enabled;
+
+  /// Buyurtma va katalog narxlari valyutasi (`djolis` da `USD`).
+  final String? orderCurrencyId;
+
+  /// Keshbek valyutasi (`djolis` da `UZS`), hamyon ham shu valyutada.
+  final String? cashbackCurrencyId;
+
+  /// [orderCurrencyId] ning 1 birligi [cashbackCurrencyId] da. Server
+  /// yuborganidek o'nlik son, yaxlitlanmaydi. Server kursni umuman bilmasa
+  /// yoki keshbek o'chiq bo'lsa `null`.
+  final Decimal? rate;
+
+  /// Kurs qaysi kun uchun (`yyyy-MM-dd`, serverning bugungi kuni).
+  final String? date;
+
+  factory CashbackRate.fromJson(Map<String, dynamic> json) {
+    final enabled = json['enabled'];
+    return CashbackRate(
+      enabled: enabled is bool ? enabled : null,
+      orderCurrencyId: parseNonBlank(json['orderCurrencyId']),
+      cashbackCurrencyId: parseNonBlank(json['cashbackCurrencyId']),
+      rate: _parseRate(json['rate']),
+      date: parseNonBlank(json['date']),
+    );
+  }
+
+  /// Faqat musbat son: `0`, manfiy yoki buzuq qiymat bilan hisoblangan
+  /// keshbek yolg'on bo'lardi, shuning uchun u `null` (faqat foiz).
+  static Decimal? _parseRate(Object? value) {
+    final Decimal? parsed;
+    if (value is String) {
+      parsed = Decimal.tryParse(value);
+    } else if (value is int) {
+      parsed = Decimal.tryParse(value.toString());
+    } else if (value is double) {
+      parsed = Decimal.fromDouble(value);
+    } else {
+      return null;
+    }
+    if (parsed == null || parsed.isNegative || parsed.isZero) return null;
+    return parsed;
   }
 }

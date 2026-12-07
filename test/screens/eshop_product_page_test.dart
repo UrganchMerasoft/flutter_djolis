@@ -2,6 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:flutter_djolis/core/cashback_rate_store.dart';
+import 'package:flutter_djolis/core/decimal.dart';
+import 'package:flutter_djolis/models/cashback.dart';
 import 'package:flutter_djolis/api/catalog_api.dart';
 import 'package:flutter_djolis/core/cart_store.dart';
 import 'package:flutter_djolis/models/cart_line.dart';
@@ -89,6 +93,7 @@ void main() {
     WidgetTester tester,
     MockClientHandler handler, {
     CartStore? store,
+    CashbackRateStore? cashbackRate,
   }) async {
     final api = CatalogApi(
       makeClient(await loggedInSession(), handler, logs: <String>[]),
@@ -102,6 +107,7 @@ void main() {
             title: 'Krem',
             api: api,
             cartStore: store,
+            cashbackRate: cashbackRate,
           ),
         ),
       ),
@@ -655,6 +661,41 @@ void main() {
 
       expect(find.byKey(const ValueKey('image-close')), findsNothing);
       expect(addButton, findsOneWidget);
+    });
+  });
+
+  group('keshbek summasi (§22.17)', () {
+    CashbackRateStore rateStore() => CashbackRateStore(() async => CashbackRate(
+          enabled: true,
+          orderCurrencyId: 'UZS',
+          cashbackCurrencyId: 'UZS',
+          rate: Decimal.tryParse('1'),
+        ));
+
+    testWidgets('pastki panelda tanlangan miqdorning keshbegi', (tester) async {
+      final rate = rateStore();
+      addTearDown(rate.dispose);
+      await show(tester, (req) async => http.Response(_full(), 200),
+          store: cart, cashbackRate: rate);
+      await tester.pumpAndSettle();
+
+      final amount = find.byKey(const ValueKey('product-cashback-amount'));
+      expect(amount, findsOneWidget);
+      final text = tester.widget<Text>(amount).data!;
+      // Boshlang'ich tanlov 1 kor = 12 sht × 12 500 = 150 000; 7 % = 10 500.
+      expect(text,
+          'Keshbek: ${NumberFormat.decimalPattern('ru').format(10500)} UZS');
+    });
+
+    testWidgets('kurs yo\'q — summa qatori yo\'q, foiz belgisi qoladi',
+        (tester) async {
+      await show(tester, (req) async => http.Response(_full(), 200),
+          store: cart);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('product-cashback-amount')),
+          findsNothing);
+      expect(find.text('Keshbek 7%'), findsOneWidget);
     });
   });
 }

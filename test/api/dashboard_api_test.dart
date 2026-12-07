@@ -100,6 +100,68 @@ void main() {
     });
   });
 
+  group('cashbackRate (2026-11-17)', () {
+    test('GET /eshop/cashback/rate: kurs o\'nlik son bo\'lib, yaxlitlanmay o\'qiladi', () async {
+      late http.BaseRequest seen;
+      final api = await _api((req) async {
+        seen = req;
+        return http.Response(
+            '{"enabled":true,"orderCurrencyId":"USD","cashbackCurrencyId":"UZS",'
+            '"rate":12087.53,"date":"2026-11-17"}',
+            200);
+      });
+
+      final rate = await api.cashbackRate();
+
+      expect(seen.method, 'GET');
+      expect(seen.url.path, '/eshop/cashback/rate');
+      expect(seen.url.query, isEmpty);
+      expect(rate.enabled, isTrue);
+      expect(rate.orderCurrencyId, 'USD');
+      expect(rate.cashbackCurrencyId, 'UZS');
+      expect(rate.rate.toString(), '12087.53');
+      expect(rate.date, '2026-11-17');
+    });
+
+    test('keshbek o\'chiq: enabled false, kurs null', () async {
+      final api = await _api((req) async => http.Response(
+          '{"enabled":false,"orderCurrencyId":null,"cashbackCurrencyId":null,'
+          '"rate":null,"date":"2026-11-17"}',
+          200));
+
+      final rate = await api.cashbackRate();
+
+      expect(rate.enabled, isFalse);
+      expect(rate.rate, isNull);
+    });
+
+    test('deploydan oldingi 404 — rate: null bilan bir xil, xato emas', () async {
+      final api = await _api((req) async => http.Response('{"status":404}', 404));
+
+      final rate = await api.cashbackRate();
+
+      expect(rate.enabled, isNull);
+      expect(rate.rate, isNull);
+    });
+
+    test('boshqa xato chaqiruvchiga o\'tadi', () async {
+      final api = await _api((req) async => http.Response('{"status":500}', 500));
+
+      await expectLater(api.cashbackRate(), throwsA(isA<ApiException>()));
+    });
+
+    test('nol, manfiy yoki buzuq kurs — null (faqat foiz)', () async {
+      for (final raw in ['0', '-5', '"abc"', '"12100.5"']) {
+        final api = await _api((req) async => http.Response(
+            '{"enabled":true,"orderCurrencyId":"USD","cashbackCurrencyId":"UZS",'
+            '"rate":$raw,"date":"2026-11-17"}',
+            200));
+        final rate = await api.cashbackRate();
+        expect(rate.rate?.toString(), raw == '"12100.5"' ? '12100.5' : isNull, reason: raw);
+      }
+    });
+  });
+
   group('cashback', () {
     test('GET /eshop/cashback, parametrsiz; birinchi hamyon qaytadi', () async {
       late http.BaseRequest seen;

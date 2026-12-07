@@ -73,6 +73,11 @@ So three tenants exist with eshop switched off. We guessed the names; we do not 
   `/new-ngenius`). Please also give `cardApi`, `savedCards`, `currencyId`, `minAmount`.
 - **Q7 [P1]** Cashback: is `cashbackCurrency` set, and are cashback percentages configured in the ERP? Today Djolis
   shows cashback in the cart and on the product page. (On Men it was not set, so cashback did not show.)
+  **2026-12-07:** cashback does not show in the new build — details and sub-questions C1–C5 (incl. the Friday
+  step bonus) in `BACKEND_CASHBACK_REQUEST.md`.
+  **Q7: answered 2026-12-07.** `cashbackCurrency = UZS`, 138 products have rates of 7/10 %, and opening balances were
+  loaded on 12-03. Not yet verified with a customer token. Open items for the owner: C4 top-up and the C5 Friday
+  bonus. See `BACKEND_CASHBACK_REQUEST.md`.
 - **Q8 [P1]** `GET /eshop/cash-payment-qr/config` — `mode` for each tenant.
 - **Q9 [P1]** End customers: is the feature enabled (`GET /eshop/end-customers` → `200`, not
   `409 END_CUSTOMER_DISABLED`), and what is the limit? Today the legacy limit is `allowedMijozCount`. Consignment

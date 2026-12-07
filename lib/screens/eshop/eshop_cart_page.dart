@@ -6,12 +6,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/api_config.dart';
 import '../../core/cart_store.dart';
+import '../../core/cashback_calc.dart';
+import '../../core/cashback_rate_store.dart';
 import '../../core/catalog_store.dart';
 import '../../core/l10n.dart';
 import '../../core/promotion_cart_controller.dart';
 import '../../core/promotions_store.dart';
 import '../../core/sales_hold_store.dart';
 import '../../models/cart_line.dart';
+import '../../models/product.dart';
+import 'eshop_cashback_text.dart';
 import 'eshop_free_label.dart';
 import 'eshop_gift_picker.dart';
 import 'eshop_promotion_panel.dart';
@@ -36,6 +40,8 @@ class EshopCartPage extends StatefulWidget {
     this.salesHold,
     this.promotions,
     this.promotionsStore,
+    this.cashbackRate,
+    this.isActive = true,
   });
 
   /// Testlar o'z store'ini beradi; `null` bo'lsa [SharedPreferences] ustida
@@ -70,6 +76,14 @@ class EshopCartPage extends StatefulWidget {
   /// Sovg'a tanlash oynasi uchun aksiyalar keshi.
   final PromotionsStore? promotionsStore;
 
+  /// Keshbek kursi (§22.17): ma'lum bo'lsa qatorda va pastki panelda summa,
+  /// bo'lmasa (yoki `null`) faqat foiz. Tab ko'ringanda yangilanadi.
+  final CashbackRateStore? cashbackRate;
+
+  /// Savat tabi hozir ko'rinadimi (qobiq tablarni tirik saqlaydi): ko'ringan
+  /// zahoti kurs yangilanadi.
+  final bool isActive;
+
   @override
   State<EshopCartPage> createState() => _EshopCartPageState();
 }
@@ -87,6 +101,10 @@ class _EshopCartPageState extends State<EshopCartPage> {
     widget.salesHold?.addListener(_onStoreChanged);
     widget.promotions?.addListener(_onPromotionsChanged);
     widget.promotions?.activate();
+    // Katalog savatdan keyin kelishi mumkin: keshbek foizi o'shanda chiziladi.
+    widget.catalogStore?.addListener(_onStoreChanged);
+    widget.cashbackRate?.addListener(_onStoreChanged);
+    if (widget.isActive) widget.cashbackRate?.refresh();
     final injected = widget.store;
     if (injected != null) {
       _attach(injected, owns: false);
@@ -118,6 +136,15 @@ class _EshopCartPageState extends State<EshopCartPage> {
       oldWidget.salesHold?.removeListener(_onStoreChanged);
       widget.salesHold?.addListener(_onStoreChanged);
     }
+    if (oldWidget.catalogStore != widget.catalogStore) {
+      oldWidget.catalogStore?.removeListener(_onStoreChanged);
+      widget.catalogStore?.addListener(_onStoreChanged);
+    }
+    if (oldWidget.cashbackRate != widget.cashbackRate) {
+      oldWidget.cashbackRate?.removeListener(_onStoreChanged);
+      widget.cashbackRate?.addListener(_onStoreChanged);
+    }
+    if (widget.isActive && !oldWidget.isActive) widget.cashbackRate?.refresh();
     if (oldWidget.promotions != widget.promotions) {
       oldWidget.promotions?.removeListener(_onPromotionsChanged);
       oldWidget.promotions?.deactivate();
@@ -147,6 +174,8 @@ class _EshopCartPageState extends State<EshopCartPage> {
     widget.salesHold?.removeListener(_onStoreChanged);
     widget.promotions?.removeListener(_onPromotionsChanged);
     widget.promotions?.deactivate();
+    widget.catalogStore?.removeListener(_onStoreChanged);
+    widget.cashbackRate?.removeListener(_onStoreChanged);
     final store = _store;
     if (store != null) {
       store.removeListener(_onStoreChanged);
@@ -172,6 +201,8 @@ class _EshopCartPageState extends State<EshopCartPage> {
       bottomNavigationBar: store == null || store.isEmpty
           ? null
           : _TotalsBar(
+              cashback: _cashback(store),
+              cashbackRate: widget.cashbackRate,
               lineCount: store.lineCount,
               total: store.total,
               currencyId: store.currencyId,
@@ -189,6 +220,7 @@ class _EshopCartPageState extends State<EshopCartPage> {
     // Banner ro'yxatning birinchi elementi — qatorlar bilan birga suriladi.
     final banner = widget.salesHold?.onHold ?? false;
     final promo = widget.promotions;
+    final cashback = _cashback(store);
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       itemCount: lines.length + (banner ? 1 : 0) + (promo == null ? 0 : 1),
@@ -212,7 +244,10 @@ class _EshopCartPageState extends State<EshopCartPage> {
             step: stepForLine(line),
             onQty: (qty) => _setQty(line, qty),
             onDelete: () => _delete(store, line),
-            cashbackPercent: _cashbackPercent(line.productId),
+            cashback: line.isGift
+                ? null
+                : cashback.lines[CashbackPreview.keyOf(line)],
+            cashbackCurrencyId: cashback.currencyId,
           ),
         );
       },
@@ -253,26 +288,34 @@ class _EshopCartPageState extends State<EshopCartPage> {
     }
   }
 
+  /// Savat keshbegi (§22.17): bugungi katalog foizi, kurs ma'lum bo'lsa
+  /// summasi bilan.
+  ///
+  /// Foiz qator bilan birga **saqlanmaydi**: unga bugungi kampaniya ulushi
+  /// kiradi (§6.3), savat esa kunlab turadi. Katalog berilmagan yoki hali
+  /// yuklanmagan, yoki mahsulot katalogdan chiqib ketgan bo'lsa — qator
+  /// keshbeksiz: eskirgan yoki taxminiy son ko'rsatilmaydi.
+  ///
+  /// Aksiya chegirmasi bor bo'lsa (`evaluate.discountAmount > 0`) keshbek
+  /// chegirmadan keyingi summadan hisoblanadi, chegirma esa qatorlarga
+  /// bo'linmay keladi — summa o'ylab topilmaydi, faqat foiz (aksiyalar Q5).
+  CashbackPreview _cashback(CartStore store) {
+    final items = widget.catalogStore?.snapshot?.items ?? const <Product>[];
+    if (items.isEmpty) return CashbackPreview.none;
+    final byId = {for (final p in items) p.id: p};
+    final discount = widget.promotions?.result?.discountAmount ?? 0;
+    return CashbackPreview.build(
+      lines: store.lines,
+      productOf: (id) => byId[id],
+      rate: widget.cashbackRate?.value,
+      allowAmounts: !(discount > 0),
+    );
+  }
+
   /// Qatorni o'chiradi.
   ///
   /// Tasdiq faqat **oxirgi** qatorda so'raladi: savatni butunlay bo'shatib
   /// qo'yish qaytarib bo'lmaydigandek ko'rinadi. Qolgan hollarda darhol
-  /// Qatordagi mahsulotning **bugungi** keshbek foizi.
-  ///
-  /// Katalog berilmagan yoki hali yuklanmagan bo'lsa, shuningdek mahsulot
-  /// katalogdan chiqib ketgan bo'lsa — `null`, ya'ni foiz chizilmaydi.
-  /// Eskirgan yoki taxminiy foiz ko'rsatishdan ko'ra ko'rsatmaslik to'g'ri.
-  double? _cashbackPercent(int productId) {
-    final snapshot = widget.catalogStore?.snapshot;
-    if (snapshot == null) return null;
-    for (final product in snapshot.items) {
-      if (product.id == productId) {
-        return product.hasCashback ? product.cashbackPercent : null;
-      }
-    }
-    return null;
-  }
-
   /// o'chadi va "Qaytarish" taklif qilinadi — har o'chirishga dialog chiqarish
   /// savatni tahrirlashni og'irlashtiradi.
   Future<void> _delete(CartStore store, CartLine line) async {
@@ -395,7 +438,8 @@ class _LineRow extends StatefulWidget {
     super.key,
     required this.line,
     required this.step,
-    required this.cashbackPercent,
+    required this.cashback,
+    required this.cashbackCurrencyId,
     required this.onQty,
     required this.onDelete,
   });
@@ -403,8 +447,12 @@ class _LineRow extends StatefulWidget {
   final CartLine line;
   final double step;
 
-  /// Katalogdagi bugungi foiz; `null` — ko'rsatilmaydi.
-  final double? cashbackPercent;
+  /// Qatorning bugungi keshbegi: kurs ma'lum bo'lsa summa, bo'lmasa foiz.
+  /// `null` — ko'rsatilmaydi (foiz yo'q yoki sovg'a qatori).
+  final LinePreview? cashback;
+
+  /// Keshbek valyutasi (summani yaxlitlash uchun: so'm butun).
+  final String? cashbackCurrencyId;
 
   /// Yangi miqdorni store'ga beradi; `false` qaytsa miqdor rad etilgan va
   /// maydon qatordagi haqiqiy miqdorga qaytariladi.
@@ -531,9 +579,10 @@ class _LineRowState extends State<_LineRow> {
             children: [
               _stepper(context, line),
               const Spacer(),
-              // Keshbek faqat foiz: summani server buyurtma saqlanganda
-              // hisoblaydi, savat uchun bunday son hali yo'q (N23).
-              if (!line.isGift && widget.cashbackPercent != null) ...[
+              // Eski savatdagidek qator keshbegi yashil belgida: kurs ma'lum
+              // bo'lsa summa (valyutasiz, jami panelda valyuta bor), bo'lmasa
+              // foiz (§22.17 2-qism).
+              if (!line.isGift && widget.cashback != null) ...[
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -551,7 +600,15 @@ class _LineRowState extends State<_LineRow> {
                           size: 12, color: Colors.green.shade800),
                       const SizedBox(width: 4),
                       Text(
-                        '${formatQty(widget.cashbackPercent!)}%',
+                        widget.cashback!.cashback == null
+                            ? '${formatCashbackPercent(widget.cashback!.percent)}%'
+                            : formatCashback(
+                                widget.cashback!.cashback!.amount,
+                                widget.cashbackCurrencyId,
+                                withCode: false,
+                              ),
+                        key: ValueKey(
+                            'cart-line-cashback-${line.productId}-${line.uomId}'),
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -748,6 +805,8 @@ class _StockWarning extends StatelessWidget {
 /// Pastdagi yopishib turuvchi panel: qator soni, summa va checkout tugmasi.
 class _TotalsBar extends StatelessWidget {
   const _TotalsBar({
+    required this.cashback,
+    this.cashbackRate,
     required this.lineCount,
     required this.total,
     required this.currencyId,
@@ -757,6 +816,52 @@ class _TotalsBar extends StatelessWidget {
 
   /// Aksiya hisobi; `null` — avvalgi ko'rinish.
   final PromotionCartController? promotions;
+
+  /// Savat keshbegi; bo'sh bo'lsa qator chizilmaydi.
+  final CashbackPreview cashback;
+
+  /// Kampaniya nomi uchun («shundan Juma bonusi: …»).
+  final CashbackRateStore? cashbackRate;
+
+  /// Eski savatdagi «Keshbek N» (§22.17 2-qism): jami qatorlarning 2 xonali
+  /// qiymatidan, kampaniya ulushi uning **ichida** (6-qism). Kurs noma'lum
+  /// bo'lsa foiz (hamma qatorda bir xil bo'lsa); chiziq hech qachon.
+  List<Widget> _cashbackRows(BuildContext context) {
+    if (cashback.isEmpty) return const [];
+    final style = Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: Colors.green.shade800,
+          fontWeight: FontWeight.w600,
+        );
+    final total = cashback.total;
+    if (total != null) {
+      final bonus = cashback.bonus;
+      return [
+        Text(
+          trp(context, 'cashback_amount',
+              {'amount': formatCashback(total, cashback.currencyId)}),
+          key: const ValueKey('cart-cashback'),
+          style: style,
+        ),
+        if (bonus != null)
+          Text(
+            cashbackBonusText(
+                context, bonus, cashback.currencyId, cashbackRate),
+            key: const ValueKey('cart-cashback-bonus'),
+            style: style?.copyWith(fontWeight: FontWeight.w500, fontSize: 11),
+          ),
+      ];
+    }
+    final percent = cashback.uniformPercent;
+    if (percent == null) return const [];
+    return [
+      Text(
+        trp(context, 'product_cashback_badge',
+            {'percent': formatCashbackPercent(percent)}),
+        key: const ValueKey('cart-cashback'),
+        style: style,
+      ),
+    ];
+  }
 
   final int lineCount;
 
@@ -846,6 +951,7 @@ class _TotalsBar extends StatelessWidget {
                 if (fresh != null && fresh.benefit > 0)
                   _extraRow(context, tr(context, 'promo_benefit'),
                       fresh.benefit, fresh.currencyId, Colors.green.shade800),
+                ..._cashbackRows(context),
                 Text(
                   trp(context, 'cart_line_count', {'count': lineCount}),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(

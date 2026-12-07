@@ -10,6 +10,8 @@ import '../../api/dashboard_api.dart';
 import '../../api/orders_api.dart';
 import '../../core/api_exception.dart';
 import '../../core/cart_store.dart';
+import '../../core/cashback_calc.dart';
+import '../../core/cashback_rate_store.dart';
 import '../../core/catalog_store.dart';
 import '../../core/eshop_runtime.dart';
 import '../../core/l10n.dart';
@@ -26,6 +28,7 @@ import '../../models/customer_location.dart';
 import '../../models/eshop_order.dart';
 import '../../models/product.dart';
 import '../../models/promotion_evaluation.dart';
+import 'eshop_cashback_text.dart';
 import 'eshop_free_label.dart';
 import 'eshop_gift_picker.dart';
 import 'eshop_sales_hold_banner.dart';
@@ -61,6 +64,7 @@ class EshopCheckoutPage extends StatefulWidget {
     this.salesHold,
     this.promotions,
     this.promotionsStore,
+    this.cashbackRate,
   });
 
   /// Savat. `null` bo'lsa [SharedPreferences] ustida quriladi va yuklanadi;
@@ -94,6 +98,11 @@ class EshopCheckoutPage extends StatefulWidget {
 
   /// Sovg'a tanlash oynasi va buyurtmadan keyin ro'yxatni yangilash uchun.
   final PromotionsStore? promotionsStore;
+
+  /// Keshbek kursi (§22.17): checkout ochilganda **majburan** qayta
+  /// so'raladi — buyurtma ofisning kun davomidagi oxirgi kursini oladi.
+  /// `null` bo'lsa [dashboardApi] ustida shu ekran o'zi quradi.
+  final CashbackRateStore? cashbackRate;
 
   @override
   State<EshopCheckoutPage> createState() => _EshopCheckoutPageState();
@@ -264,6 +273,10 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
   CatalogSnapshot? _indexedFrom;
   Map<int, Product> _index = const {};
 
+  /// Keshbek kursi; [EshopCheckoutPage.cashbackRate] yoki shu ekran qurgani.
+  CashbackRateStore? _rate;
+  bool _ownsRate = false;
+
   @override
   void initState() {
     super.initState();
@@ -308,6 +321,21 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
     _dashboard = dashboard;
     cart.addListener(_onChanged);
     catalog.addListener(_onChanged);
+    var rate = widget.cashbackRate;
+    if (rate == null) {
+      final source = dashboard;
+      rate = CashbackRateStore(
+        source.cashbackRate,
+        loadCampaignName: () async {
+          final campaigns = await source.cashbackCampaigns();
+          return campaigns.isEmpty ? null : campaigns.first.name;
+        },
+      );
+      _ownsRate = true;
+    }
+    _rate = rate..addListener(_onChanged);
+    // Kurs kutilmaydi: kelguncha keshbek foiz bilan turadi (§22.17).
+    unawaited(rate.refresh(force: true));
     await _loadAll();
   }
 
@@ -423,6 +451,8 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
     widget.promotions?.deactivate();
     _cart?.removeListener(_onChanged);
     _catalog?.removeListener(_onChanged);
+    _rate?.removeListener(_onChanged);
+    if (_ownsRate) _rate?.dispose();
     if (_ownsCart) _cart?.dispose();
     if (_ownsCatalog) _catalog?.dispose();
     _notes.dispose();
@@ -1719,6 +1749,89 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
     );
   }
 
+  /// Savat keshbegi (§22.17): bugungi katalog foizi, kurs ma'lum bo'lsa
+  /// summasi bilan. Sovg'a qatorlari kirmaydi; aksiya chegirmasi bo'lsa
+  /// summa o'ylab topilmaydi, faqat foiz (aksiyalar Q5, [CashbackPreview]).
+  CashbackPreview _cashbackPreview() {
+    final cart = _cart;
+    final snapshot = _catalog?.snapshot;
+    if (cart == null || snapshot == null) return CashbackPreview.none;
+    final index = _catalogIndex(snapshot);
+    final discount = widget.promotions?.result?.discountAmount ?? 0;
+    return CashbackPreview.build(
+      lines: cart.lines,
+      productOf: (id) => index[id],
+      rate: _rate?.value,
+      allowAmounts: !(discount > 0),
+    );
+  }
+
+  /// Pastki paneldagi keshbek (§22.17 2-qism): savatdagidek jami, kampaniya
+  /// ulushi uning ichida («shundan Juma bonusi: …»). `CASHBACK` usuli
+  /// tanlansa summa o'rniga «keshbek berilmaydi»: bu usulda butun buyurtma
+  /// keshbek bilan to'lanadi, keshbek bilan to'langan qism esa keshbek
+  /// bermaydi. Kurs noma'lum bo'lsa foiz; keshbek yo'q bo'lsa qator yo'q.
+  List<Widget> _cashbackSummary(TextStyle labelStyle) {
+    if (!_cashbackEnabled) return const [];
+    final preview = _cashbackPreview();
+    if (preview.isEmpty) return const [];
+
+    Widget row(String value) => Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text('${tr(context, 'cashback')}:', style: labelStyle),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                value,
+                key: const ValueKey('checkout-cashback'),
+                style: labelStyle,
+                textAlign: TextAlign.end,
+              ),
+            ),
+          ],
+        );
+
+    if (_method == 'CASHBACK') {
+      return [
+        const SizedBox(height: 10),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Text(
+            tr(context, 'checkout_no_cashback_on_cashback'),
+            key: const ValueKey('checkout-cashback-none'),
+            style: labelStyle.copyWith(fontSize: 13),
+          ),
+        ),
+      ];
+    }
+
+    final total = preview.total;
+    if (total != null) {
+      final bonus = preview.bonus;
+      return [
+        const SizedBox(height: 10),
+        row(formatCashback(total, preview.currencyId)),
+        if (bonus != null)
+          Align(
+            alignment: Alignment.centerRight,
+            child: Text(
+              cashbackBonusText(context, bonus, preview.currencyId, _rate),
+              key: const ValueKey('checkout-cashback-bonus'),
+              style: labelStyle.copyWith(
+                  fontSize: 13, fontWeight: FontWeight.w400),
+            ),
+          ),
+      ];
+    }
+    final percent = preview.uniformPercent;
+    if (percent == null) return const [];
+    return [
+      const SizedBox(height: 10),
+      row('${formatCashbackPercent(percent)}%'),
+    ];
+  }
+
   /// Eski ekrandagi pastki panel: summa, keshbek va ikki tugma.
   Widget _submitBar(bool canSubmit) {
     final cart = _cart!;
@@ -1763,21 +1876,7 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('${tr(context, 'cashback')}:', style: labelStyle),
-                  // Savat uchun keshbek summasini server **bermaydi**: preview
-                  // endpointi hali yo'q (2026-10-24 javobi, 5-band).
-                  // Formulasi hujjatda bor (§21.10), lekin unga kerakli ERP
-                  // kursi ilovaga ochilmagan, ya'ni uni o'zimiz hisoblasak
-                  // valyutalar har xil bo'lganda raqam o'ylab topilgan
-                  // bo'lardi. Shuning uchun chiziqcha: raqam buyurtma qabul
-                  // qilingandan keyin, javobdagi `cashbackAmount` dan.
-                  Text('—', style: labelStyle),
-                ],
-              ),
+              ..._cashbackSummary(labelStyle),
               const SizedBox(height: 16),
               Row(
                 children: [

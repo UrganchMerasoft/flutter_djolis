@@ -9,6 +9,8 @@ import '../../api/catalog_api.dart';
 import '../../core/api_config.dart';
 import '../../core/api_exception.dart';
 import '../../core/cart_store.dart';
+import '../../core/cashback_calc.dart';
+import '../../core/cashback_rate_store.dart';
 import '../../core/eshop_runtime.dart';
 import '../../core/l10n.dart';
 import '../../core/mysettings.dart';
@@ -19,6 +21,7 @@ import '../../models/product_detail.dart';
 // yozish esa ular bir-biridan ajralib ketishiga olib keladi. Savat ekranining
 // o'ziga bu sahifa murojaat qilmaydi — unga o'tish ham yo'q.
 import 'eshop_cart_page.dart' show formatQty, stepForLine;
+import 'eshop_cashback_text.dart';
 import 'eshop_theme.dart';
 import '../../core/currency.dart';
 
@@ -37,6 +40,7 @@ class EshopProductPage extends StatefulWidget {
     this.title,
     this.api,
     this.cartStore,
+    this.cashbackRate,
   });
 
   final int productId;
@@ -49,6 +53,11 @@ class EshopProductPage extends StatefulWidget {
   /// Savat. Testlar o'zini beradi; `null` bo'lsa [SharedPreferences] ustida
   /// quriladi va saqlangan savat o'qiladi (aks holda bu sahifadan qo'shilgan
   /// qator avvalgi qatorlarni o'chirib yuborardi).
+  /// Keshbek kursi (§22.17): sahifa ochilganda yangilanadi. Ma'lum bo'lsa
+  /// pastki panelda tanlangan miqdorning keshbek summasi chiziladi; `null`
+  /// yoki noma'lum bo'lsa — faqat yuqoridagi foiz belgilari.
+  final CashbackRateStore? cashbackRate;
+
   final CartStore? cartStore;
 
   @override
@@ -95,6 +104,8 @@ class _EshopProductPageState extends State<EshopProductPage> {
   void initState() {
     super.initState();
     _qtyFocus.addListener(_onQtyFocusChanged);
+    widget.cashbackRate?.addListener(_onCashbackRate);
+    widget.cashbackRate?.refresh();
     final injected = widget.cartStore;
     if (injected != null) {
       _cart = injected;
@@ -126,6 +137,10 @@ class _EshopProductPageState extends State<EshopProductPage> {
     if (_detail != null && !_qtyTouched) _setQty(_qtyInCartOrStep());
   }
 
+  void _onCashbackRate() {
+    if (mounted) setState(() {});
+  }
+
   /// Fokus yo'qolganda kiritilgan miqdor qabul qilinadi.
   void _onQtyFocusChanged() {
     if (!_qtyFocus.hasFocus) {
@@ -140,6 +155,7 @@ class _EshopProductPageState extends State<EshopProductPage> {
     // Tinglovchi avval olinadi: `dispose` fokusni ham bo'shatadi va
     // `setState` ga tushib qolmasligi kerak.
     _qtyFocus.removeListener(_onQtyFocusChanged);
+    widget.cashbackRate?.removeListener(_onCashbackRate);
     _qtyFocus.dispose();
     _qtyField.dispose();
     // Savatni faqat o'zimiz qurgan bo'lsak tashlaymiz: tashqaridan berilgani
@@ -943,6 +959,45 @@ class _EshopProductPageState extends State<EshopProductPage> {
     messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
+  /// Eski ekrandagi yashil «Keshbek: N» (§22.17 2-qism): tanlangan birlik va
+  /// miqdorning keshbegi, serverning formulasi bilan ([cashbackForLine]).
+  /// Har `−` / `+` da qayta hisoblanadi.
+  ///
+  /// Kurs noma'lum (endpoint `404` yoki `rate: null`), valyuta boshqa,
+  /// mahsulotda foiz yo'q yoki miqdor `0` — qator yo'q: foiz baribir
+  /// yuqoridagi belgilarda turibdi, summa o'ylab topilmaydi.
+  Widget? _cashbackAmount(CartLine line) {
+    final item = _detail?.item;
+    final rate = widget.cashbackRate?.value;
+    final multiplier = rate?.rate;
+    if (item == null || rate == null || multiplier == null) return null;
+    if (rate.enabled == false || !item.hasCashback || !(line.qty > 0)) {
+      return null;
+    }
+    final order = rate.orderCurrencyId;
+    if (order != null && line.currencyId != null && order != line.currencyId) {
+      return null;
+    }
+    final cashback = cashbackForLine(
+      line,
+      rate: multiplier,
+      percent: item.cashbackPercent,
+      extraPercent: item.cashbackExtraPercent,
+    );
+    if (cashback == null) return null;
+    return Text(
+      trp(context, 'cashback_amount', {
+        'amount': formatCashback(cashback.amount, rate.cashbackCurrencyId),
+      }),
+      key: const ValueKey('product-cashback-amount'),
+      style: TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        color: Colors.green.shade800,
+      ),
+    );
+  }
+
   /// Pastdagi yopishib turuvchi panel: stepper va "Savatga qo'shish".
   ///
   /// Narxsiz mahsulotda panelning o'zi yo'q — qator savatga tushmaydi (§10) va
@@ -998,6 +1053,7 @@ class _EshopProductPageState extends State<EshopProductPage> {
                       color: Theme.of(context).primaryColor,
                     ),
                   ),
+                  if (_cashbackAmount(line) case final cashback?) cashback,
                 ],
               ),
               const Spacer(),

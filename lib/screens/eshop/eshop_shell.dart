@@ -10,6 +10,7 @@ import '../../api/promotions_api.dart';
 import '../../core/api_config.dart';
 import '../../api/catalog_api.dart';
 import '../../core/cart_store.dart';
+import '../../core/cashback_rate_store.dart';
 import '../../core/l10n.dart';
 import '../../core/catalog_store.dart';
 import '../../core/eshop_runtime.dart';
@@ -97,6 +98,11 @@ class _EshopShellState extends State<EshopShell> with WidgetsBindingObserver {
   /// qursa, katalog ikki marta yuklanardi.
   CatalogStore? _catalog;
   bool _ownsCatalog = false;
+
+  /// Keshbek kursi va bugungi kampaniya nomi (§22.17): mahsulot sahifasi,
+  /// savat va checkout uchun bitta nusxa. Katalog bilan birga quriladi;
+  /// `null` bo'lsa ekranlar keshbekni faqat foiz bilan ko'rsatadi.
+  CashbackRateStore? _cashbackRate;
 
   /// Aksiyalar keshi va savatdagi aksiya hisobi: katalog bilan bir joyda
   /// quriladi, savat sahifasiga beriladi. Hisob savat sahifasi ochilganda
@@ -243,9 +249,17 @@ class _EshopShellState extends State<EshopShell> with WidgetsBindingObserver {
     if (!mounted) {
       return;
     }
+    final dashboard = DashboardApi(eshop.client);
     setState(() {
       _catalog = CatalogStore(CatalogApi(eshop.client));
       _ownsCatalog = true;
+      _cashbackRate = CashbackRateStore(
+        dashboard.cashbackRate,
+        loadCampaignName: () async {
+          final campaigns = await dashboard.cashbackCampaigns();
+          return campaigns.isEmpty ? null : campaigns.first.name;
+        },
+      );
     });
     _eshop = eshop;
     _ensurePromotions();
@@ -301,6 +315,7 @@ class _EshopShellState extends State<EshopShell> with WidgetsBindingObserver {
     if (_ownsCart) _cart?.dispose();
     _promotions?.dispose();
     if (_ownsCatalog) _catalog?.dispose();
+    _cashbackRate?.dispose();
     super.dispose();
   }
 
@@ -311,6 +326,7 @@ class _EshopShellState extends State<EshopShell> with WidgetsBindingObserver {
           productId: productId,
           title: title,
           cartStore: _cart,
+          cashbackRate: _cashbackRate,
         ),
       ),
     );
@@ -356,6 +372,8 @@ class _EshopShellState extends State<EshopShell> with WidgetsBindingObserver {
           salesHold: _salesHold,
           promotions: _promotions,
           promotionsStore: _promotionsStore,
+          catalogStore: _catalog,
+          cashbackRate: _cashbackRate,
           // Buyurtma berilgandan keyin savat bo'sh — checkout va savat
           // ekranlari yopilib, katalogga qaytiladi. Buyurtmani bekor qilish
           // yoki tahrirlash yo'li ataylab yo'q: serverda bunday endpoint
@@ -394,6 +412,8 @@ class _EshopShellState extends State<EshopShell> with WidgetsBindingObserver {
           catalogStore: _catalog,
           promotions: _promotions,
           promotionsStore: _promotionsStore,
+          cashbackRate: _cashbackRate,
+          isActive: _tab == _Tab.cart,
         );
       case _Tab.chat:
         return const EshopChatPage();

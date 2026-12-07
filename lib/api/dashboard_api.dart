@@ -94,6 +94,22 @@ class DashboardApi {
     );
   }
 
+  /// Keshbek kursi: `GET /eshop/cashback/rate` (2026-11-17, §22.17 1-qism).
+  ///
+  /// Parametr yo'q, javob kompaniyadagi hamma mijozga bir xil. Endpoint
+  /// deploy qilinmaguncha `404` beradi: backend uni `rate: null` deb olishni
+  /// aytgan, shuning uchun [CashbackRate.unknown] qaytadi va ekran faqat
+  /// foizni ko'rsatadi. Boshqa xato chaqiruvchiga o'tadi.
+  Future<CashbackRate> cashbackRate() async {
+    try {
+      final json = await _client.getObject('/eshop/cashback/rate');
+      return CashbackRate.fromJson(json);
+    } on ApiException catch (e) {
+      if (e.status == 404) return CashbackRate.unknown;
+      rethrow;
+    }
+  }
+
   /// Bugungi kampaniyalar: `GET /eshop/cashback/campaigns` (§4).
   ///
   /// Parametr yo'q. Ro'yxat **tartiblangan holda keladi — eng katta foiz
