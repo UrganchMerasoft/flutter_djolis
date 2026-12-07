@@ -112,7 +112,9 @@ The company name worries us: the Moissanite app uses its own tenant `mois`, and 
   **patch** number of the app version. At cutover we set `min_version = 41` on `:3143` and `:3147`. Who sets it,
   and can it be set back for a rollback?
 - **Q14 [P1]** `minAppVersion` on `djolis` / `dubai`: please keep it **unset** until both stores serve `1.0.41+41`;
-  we will send the date (same rule as Men Q181).
+  we will send the date (same rule as Men Q181). **2026-12-07:** Google Play had already used build `41`, so the
+  Android build is `1.0.41+42`. When it is raised, set `minAppVersion` to `1.0.41` (or `1.0.41+41`), never `+42`: that
+  would lock out an iOS build `41`.
 
 ## 6. [P3] For the record
 
