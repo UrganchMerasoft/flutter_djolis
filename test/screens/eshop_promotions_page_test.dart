@@ -81,6 +81,16 @@ void main() {
     expect(opened, 44);
   });
 
+  testWidgets('kartochkaning istalgan joyi bosilsa ham ochiladi',
+      (tester) async {
+    final store = await _store((n) => http.Response('[${_item(id: 45)}]', 200));
+    int? opened;
+    await _show(tester, store, onOpen: (_, id) => opened = id);
+
+    await tester.tap(find.text('10 ta olsangiz 1 ta bepul'));
+    expect(opened, 45);
+  });
+
   testWidgets('bo\'sh — Сейчас акций нет', (tester) async {
     final store = await _store((n) => http.Response('[]', 200));
     await _show(tester, store);
