@@ -685,6 +685,10 @@ void main() {
       // Boshlang'ich tanlov 1 kor = 12 sht × 12 500 = 150 000; 7 % = 10 500.
       expect(text,
           'Keshbek: ${NumberFormat.decimalPattern('ru').format(10500)} UZS');
+      // Summa bor — «Keshbek 7%» belgisi takror, olib tashlangan; juma ulushi
+      // qoladi.
+      expect(find.text('Keshbek 7%'), findsNothing);
+      expect(find.text('+2% bugun'), findsOneWidget);
     });
 
     testWidgets('kurs yo\'q — summa qatori yo\'q, foiz belgisi qoladi',

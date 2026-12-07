@@ -711,11 +711,10 @@ class _EshopProductPageState extends State<EshopProductPage> {
     final item = detail.item;
     final customers = item.orderedByCustomers30d ?? 0;
     return [
-      // Keshbek faqat **foiz** bilan ko'rsatiladi: summani server buyurtma
-      // saqlanganda hisoblaydi va muzlatadi, savat uchun esa bunday son
-      // hali yo'q (N23). Foizni o'zimiz hisoblamaymiz —
+      // «Keshbek N%» faqat kurs noma'lum bo'lsa (404 / `rate: null`): kurs
+      // bor paytda pastki paneldagi «Keshbek: X UZS» uni takrorlardi.
       // `cashbackExtraPercent` allaqachon `cashbackPercent` ichida.
-      if (item.hasCashback)
+      if (item.hasCashback && !_cashbackRateKnown)
         _badge(
           trp(context, 'product_cashback_badge',
               {'percent': formatQty(item.cashbackPercent!)}),
@@ -966,6 +965,11 @@ class _EshopProductPageState extends State<EshopProductPage> {
   /// Kurs noma'lum (endpoint `404` yoki `rate: null`), valyuta boshqa,
   /// mahsulotda foiz yo'q yoki miqdor `0` — qator yo'q: foiz baribir
   /// yuqoridagi belgilarda turibdi, summa o'ylab topilmaydi.
+  bool get _cashbackRateKnown {
+    final rate = widget.cashbackRate?.value;
+    return rate != null && rate.enabled != false && rate.rate != null;
+  }
+
   Widget? _cashbackAmount(CartLine line) {
     final item = _detail?.item;
     final rate = widget.cashbackRate?.value;
