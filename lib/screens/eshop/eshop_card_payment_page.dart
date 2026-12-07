@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -174,7 +175,8 @@ class _EshopCardPaymentPageState extends State<EshopCardPaymentPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _noScreenshot.screenshotOff();
+    // Brauzerda skrinshotni bloklab bo'lmaydi; plagin webda yo'q.
+    if (!kIsWeb) _noScreenshot.screenshotOff();
     _amount = widget.amount;
     if (!widget.isOrderPayment) {
       _amountField = TextEditingController(
@@ -187,7 +189,7 @@ class _EshopCardPaymentPageState extends State<EshopCardPaymentPage>
   @override
   void dispose() {
     _stopPolling();
-    _noScreenshot.screenshotOn();
+    if (!kIsWeb) _noScreenshot.screenshotOn();
     _code.dispose();
     _amountField?.dispose();
     WidgetsBinding.instance.removeObserver(this);

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:appmetrica_plugin/appmetrica_plugin.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flex_color_scheme/flex_color_scheme.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -19,6 +20,7 @@ import 'core/eshop_runtime.dart';
 import 'core/mysettings.dart';
 import 'core/prefs_migration.dart';
 import 'core/update_gate.dart';
+import 'core/web_safe_area.dart';
 import 'core/secure_store.dart';
 import 'core/session.dart';
 import 'firebase_options.dart';
@@ -29,7 +31,9 @@ final navigatorKey = GlobalKey<NavigatorState>();
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  if(Platform.isIOS){
+  // Webda `Platform.isX` chaqiruvining o'zi `UnsupportedError` tashlaydi,
+  // shuning uchun har tekshiruv oldidan `kIsWeb` turadi.
+  if(!kIsWeb && Platform.isIOS){
     AppMetrica.activate(
         AppMetricaConfig(
           "a072637e-f5bc-451d-952e-0c288b2bc22d",
@@ -52,7 +56,12 @@ Future<void> main() async {
   }
 
   final SharedPreferences prefs = await SharedPreferences.getInstance();
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  // Firebase faqat push (FCM) uchun. Web versiya vaqtinchalik va unda push
+  // yo'q: bildirishnomalar sahifasi ro'yxatni ochilganda serverdan oladi.
+  // Shuning uchun webda Firebase umuman ishga tushirilmaydi.
+  if (!kIsWeb) {
+    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  }
   await setInitialData();
 
   final settings = MySettings(prefs);
@@ -163,6 +172,11 @@ class MyApp extends StatelessWidget {
         return supportedLocales.first;
       },
       navigatorKey: navigatorKey,
+      // Webda iPhone'ning pastki xavfsiz zonasi Flutter'ga yetib kelmaydi;
+      // mobil ilovada o'zgarish yo'q.
+      builder: kIsWeb
+          ? (context, child) => WebSafeAreaInsets(child: child ?? const SizedBox())
+          : null,
       // home: settings.token.isEmpty ? const LoginPage() : const HomePage(),
       home: const Wrapper(),
 
@@ -189,5 +203,5 @@ Future<void> setInitialData() async {
   // orqali (§4), ya'ni bu mantiq umuman kerak emas.
   MySettings.version = formatAppVersion(packageInfo.version, packageInfo.buildNumber);
 
-  Permission.storage.shouldShowRequestRationale;
+  if (!kIsWeb) Permission.storage.shouldShowRequestRationale;
 }

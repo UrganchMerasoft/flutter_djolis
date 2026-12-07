@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_djolis/core/mysettings.dart';
@@ -95,6 +96,8 @@ class Utils {
 
 
   Future<String?> getDeviceId() async {
+    // Web: qurilma identifikatori yo'q; dart:io Platform web'da ishlamaydi.
+    if (kIsWeb) return null;
     String deviceId = "";
     DeviceInfoPlugin deviceInfoPlugin = DeviceInfoPlugin();
     try {
@@ -124,7 +127,11 @@ class Utils {
     String deviceName = "";
     DeviceInfoPlugin deviceInfoPlugin = DeviceInfoPlugin();
     try {
-      if (Platform.isAndroid) {
+      if (kIsWeb) {
+        WebBrowserInfo build = await deviceInfoPlugin.webBrowserInfo;
+        deviceName = build.browserName.name;
+        MySettings.deviceType = "web";
+      } else if (Platform.isAndroid) {
         AndroidDeviceInfo build = await deviceInfoPlugin.androidInfo;
         deviceName = build.device;
         MySettings.deviceType = build.type;
@@ -207,6 +214,8 @@ class Utils {
   }
 
   static Future<String> getToken() async {
+    // Webda Firebase ishga tushirilmaydi va push yo'q.
+    if (kIsWeb) return "";
     try {
       // On iOS getToken() throws until the APNS token has arrived, so ask for
       // that first and give up quietly when it is not there (simulators never

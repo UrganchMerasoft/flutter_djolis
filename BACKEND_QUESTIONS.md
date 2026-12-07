@@ -50,12 +50,21 @@ Inline under each question is fine: `Q1: yes, djolis, enabled on <date>`.
 
 So three tenants exist with eshop switched off. We guessed the names; we do not know which company each one is.
 
+**Update, later on 2026-12-01:** `djolis` now answers `200` — eshop was switched on — with
+`"name":"Moissanite"`, `"address":"Toshkent shahar drujba"`, `loginMethods: ["PASSWORD"]`.
+`POST /eshop/auth/login` now validates the body (`400` constraint violation / `401` for wrong credentials).
+The company name worries us: the Moissanite app uses its own tenant `mois`, and the Dental app `stom`.
+`dubai` and `main` are still `403 ESHOP_DISABLED`. See Q1.
+
 ---
 
 ## 2. [P0] Tenants and access
 
 - **Q1 [P0]** Is `djolis` the tenant for Djolis `+998` customers (today's legacy server `:3143`)? If not, which id?
   When will eshop be switched on for it? Until then every request answers `403 ESHOP_DISABLED` and we can test nothing.
+  *(Update: switched on later the same day, but `/eshop/auth/company` names the company **"Moissanite"**. Is `djolis`
+  really the Djolis company with a wrong display name, or a Moissanite company — in which case which tenant is Djolis?
+  The app shows this name on the login screen, so it must be right before release.)*
 - **Q2 [P0]** Is `dubai` the tenant for Djolis `+971` customers (today's legacy server `:3147`)? Will it be switched
   on at the same time? Djolis Men had no Dubai tenant and shows «invalid number» for `+971` (Men N1); Djolis has
   live Dubai customers, so if there is no Dubai tenant at cutover they lose access. What is `main`?

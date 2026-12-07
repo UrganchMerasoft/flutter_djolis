@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
@@ -190,15 +191,48 @@ class _EshopQrLoginPageState extends State<EshopQrLoginPage> {
       errorBuilder: (context, error) => Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text(
-            tr(context, 'qr_login_camera_failed'),
-            key: const Key('qr-login-camera-failed'),
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                // Webda ruxsat ilovaga emas, brauzerga (Safari) beriladi va
+                // rad etilgandan keyin qayta so'ralmaydi: mijozga qayerdan
+                // yoqishni aytamiz.
+                tr(context, kIsWeb ? 'qr_login_camera_failed_web' : 'qr_login_camera_failed'),
+                key: const Key('qr-login-camera-failed'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white),
+              ),
+              // Brauzerda ruxsat sahifadan chiqmasdan berilishi mumkin;
+              // tugmasiz mijoz shu ekranda qolib ketardi.
+              if (kIsWeb) ...[
+                const SizedBox(height: 12),
+                TextButton(
+                  key: const Key('qr-login-camera-retry'),
+                  onPressed: _retryCamera,
+                  child: Text(
+                    tr(context, 'gl_retry'),
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
       ),
     );
+  }
+
+  Future<void> _retryCamera() async {
+    final controller = _controller;
+    if (controller == null) return;
+    try {
+      // Xato holatidan `start()` qayta ishga tushirishi uchun avval to'xtatiladi.
+      await controller.stop();
+      await controller.start();
+    } catch (_) {
+      // Yana rad etilsa `errorBuilder` o'zi qayta chiziladi.
+    }
   }
 
   Widget _bottom() {

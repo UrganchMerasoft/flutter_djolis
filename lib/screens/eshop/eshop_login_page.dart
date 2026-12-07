@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:provider/provider.dart';
@@ -257,6 +258,9 @@ class _EshopLoginPageState extends State<EshopLoginPage> {
   /// kutilmagan future xatosi bo'lib chiqardi — holbuki kirish allaqachon
   /// muvaffaqiyatli.
   Future<void> _registerPush() async {
+    // Web versiyada push yo'q (Firebase ishga tushirilmaydi), server esa
+    // `deviceType` sifatida faqat `android`/`ios` ni qabul qiladi.
+    if (kIsWeb) return;
     final eshop = _eshop;
     if (eshop == null) return;
     try {
@@ -325,6 +329,9 @@ class _EshopLoginPageState extends State<EshopLoginPage> {
               key: const ValueKey('eshop-login-lang'),
               onTap: () => _selectLang(settings),
               child: Row(
+                // `min` bo'lmasa Row butun kenglikni oladi va belgi chapga
+                // suriladi (legacy'da o'ng yuqori burchakda).
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   const Icon(Icons.language, color: Colors.white),
                   const SizedBox(width: 5),

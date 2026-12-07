@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
@@ -85,13 +86,14 @@ class _EshopCardBookPageState extends State<EshopCardBookPage> {
     super.initState();
     // Karta raqami ko'rinadigan ekran: skrinshot va recent-apps
     // ko'rinishi o'chiriladi (§8.5.6.5 p.4).
-    _noScreenshot.screenshotOff();
+    // Brauzerda skrinshotni bloklab bo'lmaydi; plagin webda yo'q.
+    if (!kIsWeb) _noScreenshot.screenshotOff();
     _prepare();
   }
 
   @override
   void dispose() {
-    _noScreenshot.screenshotOn();
+    if (!kIsWeb) _noScreenshot.screenshotOn();
     super.dispose();
   }
 

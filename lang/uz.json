@@ -653,6 +653,7 @@
   "qr_login_unavailable": "QR orqali kirish hali yoqilmagan.",
   "qr_login_rescan": "Qayta skanerlash",
   "qr_login_camera_failed": "Kamera ochilmadi. Ilovaga kamera ruxsatini bering.",
+  "qr_login_camera_failed_web": "Kamera ochilmadi. Brauzerga kamera ruxsatini bering (iPhone: Sozlamalar → Ilovalar → Safari → Kamera → Ruxsat berish) va «Qayta urinish» ni bosing.",
   "qr_login_failed": "Kirib bo'lmadi. Qaytadan urinib ko'ring.",
   "clients_phone_country_code": "Telefonni mamlakat kodi bilan yozing, masalan +998 90 123 45 67.",
   "clients_phone_format": "Telefonni {example} ko'rinishida kiriting.",
