@@ -107,6 +107,8 @@ class _EshopPromotionPageState extends State<EshopPromotionPage> {
     if (_ordered && wasEmpty && !cart.isEmpty && cart.promotionId == null) {
       unawaited(cart.setPromotion(widget.promotionId));
     }
+    // «Keyingi» tugmasidagi savat soni.
+    if (mounted) setState(() {});
   }
 
   Future<void> _load() async {
@@ -153,6 +155,8 @@ class _EshopPromotionPageState extends State<EshopPromotionPage> {
           if (!didPop) _goTo(1);
         },
         child: EshopCartPage(
+          title: detail.promotion.name,
+          header: _stepBar(),
           store: widget.cart,
           onCheckout: widget.onCheckout,
           promotions: widget.controller,
@@ -183,26 +187,33 @@ class _EshopPromotionPageState extends State<EshopPromotionPage> {
     if (_loading) return const EshopLoader();
     if (detail == null) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              _error?.message ?? '',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: _load,
-              child: Text(tr(context, 'gl_retry')),
-            ),
-          ],
+        child: GlassCard(
+          margin: const EdgeInsets.symmetric(horizontal: 24),
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.cloud_off_outlined,
+                  size: 40, color: Colors.grey.shade600),
+              const SizedBox(height: 12),
+              Text(
+                _error?.message ?? '',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.grey.shade800),
+              ),
+              const SizedBox(height: 16),
+              OutlinedButton(
+                onPressed: _load,
+                child: Text(tr(context, 'gl_retry')),
+              ),
+            ],
+          ),
         ),
       );
     }
     return Column(
       children: [
-        _StepBar(step: _step),
+        _stepBar(),
         Expanded(
           child: _step == 0
               ? _InfoStep(detail: detail, launcher: widget.launcher)
@@ -215,24 +226,65 @@ class _EshopPromotionPageState extends State<EshopPromotionPage> {
     );
   }
 
+  /// Qadamlar paneli: o'tilgan qadamga qaytish mumkin; «Товары» va «Итог»
+  /// ga faqat «Заказать по акции» dan keyin (savat shu aksiyaga ulanadi).
+  Widget _stepBar() => _StepBar(
+        step: _step,
+        reachable: _ordered ? 2 : 0,
+        onTap: _goTo,
+      );
+
   Widget _bottom(PromotionDetail detail) {
     final usedUp = detail.promotion.usedUp;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        child: SizedBox(
-          width: double.infinity,
-          child: _step == 0
-              ? FilledButton(
-                  onPressed: usedUp ? null : () => _order(detail),
-                  child: Text(tr(context, 'promo_order')),
-                )
-              : FilledButton(
-                  onPressed: () => _goTo(2),
-                  child: Text(tr(context, 'promo_next')),
-                ),
-        ),
-      ),
+    final count = widget.cart.lineCount;
+    final style = FilledButton.styleFrom(
+      minimumSize: const Size.fromHeight(54),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+    );
+    return EshopBottomBar(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      child: _step == 0
+          ? FilledButton(
+              style: style,
+              onPressed: usedUp ? null : () => _order(detail),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.shopping_bag_outlined, size: 20),
+                  const SizedBox(width: 8),
+                  Flexible(child: Text(tr(context, 'promo_order'))),
+                ],
+              ),
+            )
+          : FilledButton(
+              style: style,
+              onPressed: () => _goTo(2),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(tr(context, 'promo_next')),
+                  if (count > 0) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      key: const Key('promotion-next-count'),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.25),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '$count',
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(width: 6),
+                  const Icon(Icons.arrow_forward, size: 20),
+                ],
+              ),
+            ),
     );
   }
 
@@ -302,40 +354,104 @@ class _EshopPromotionPageState extends State<EshopPromotionPage> {
   }
 }
 
-/// Uch qadamli ko'rsatkich (faqat holat, bosilmaydi).
+/// Uch qadamli ko'rsatkich: raqamli doiralar chiziq bilan ulangan,
+/// o'tilgan qadamda belgi. [reachable] gacha bo'lgan qadamga bosib o'tiladi.
 class _StepBar extends StatelessWidget {
-  const _StepBar({required this.step});
+  const _StepBar({
+    required this.step,
+    required this.reachable,
+    required this.onTap,
+  });
 
   final int step;
+  final int reachable;
+  final ValueChanged<int> onTap;
+
+  static const _keys = [
+    'promo_step_info',
+    'promo_step_goods',
+    'promo_step_summary',
+  ];
 
   @override
   Widget build(BuildContext context) {
-    const keys = ['promo_step_info', 'promo_step_goods', 'promo_step_summary'];
+    final primary = Theme.of(context).primaryColor;
+    final idle = Colors.grey.shade400;
+    Widget line(bool active) => Expanded(
+          child: Container(height: 2, color: active ? primary : idle),
+        );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      child: Row(
-        children: [
-          for (var i = 0; i < keys.length; i++)
-            Expanded(
-              child: Container(
-                margin: const EdgeInsets.symmetric(horizontal: 3),
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: i == step ? 0.9 : 0.35),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  '${i + 1}. ${tr(context, keys[i])}',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: i == step ? FontWeight.bold : FontWeight.w500,
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: GlassCard(
+        key: const Key('promotion-steps'),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+        child: Row(
+          children: [
+            for (var i = 0; i < _keys.length; i++)
+              Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: i != step && i <= reachable ? () => onTap(i) : null,
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          i == 0 ? const Spacer() : line(i <= step),
+                          _dot(i, primary),
+                          i == _keys.length - 1
+                              ? const Spacer()
+                              : line(i < step),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        tr(context, _keys[i]),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight:
+                              i == step ? FontWeight.w700 : FontWeight.w500,
+                          color: i <= step
+                              ? Colors.grey.shade900
+                              : Colors.grey.shade600,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
+    );
+  }
+
+  Widget _dot(int i, Color primary) {
+    final done = i < step;
+    final active = i <= step;
+    return Container(
+      width: 28,
+      height: 28,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: active ? primary : Colors.white.withValues(alpha: 0.8),
+        border: Border.all(
+          color: active ? primary : Colors.grey.shade400,
+          width: 1.5,
+        ),
+      ),
+      child: done
+          ? const Icon(Icons.check, size: 16, color: Colors.white)
+          : Text(
+              '${i + 1}',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: active ? Colors.white : Colors.grey.shade700,
+              ),
+            ),
     );
   }
 }
@@ -358,10 +474,47 @@ class _InfoStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final item = detail.promotion;
     final theme = Theme.of(context);
+    final primary = theme.primaryColor;
     final image = item.imageMediumUrl ?? item.imageUrl;
     final original = item.imageUrl ?? image;
+    final headline = item.summary.isNotEmpty ? item.summary : item.name;
+
+    final info = <Widget>[
+      _InfoRow(
+        icon: Icons.event_outlined,
+        label: tr(context, 'promo_days'),
+        values: [
+          trp(context, 'promo_period', {
+            'from': _dayFormat.format(item.dateFrom),
+            'to': _dayFormat.format(item.dateTo),
+          }),
+          if (_weekdaysText(context, item.daysOfWeekMask) case final days?)
+            days,
+        ],
+      ),
+      if (item.limitPerCustomer != null)
+        _InfoRow(
+          icon: Icons.repeat,
+          label: tr(context, 'promo_limit'),
+          values: [_limitText(context, item)],
+        ),
+      if (detail.budgetGiftLeft != null || detail.budgetAmountLeft != null)
+        _InfoRow(
+          icon: Icons.inventory_2_outlined,
+          label: tr(context, 'promo_budget'),
+          values: [
+            if (detail.budgetGiftLeft != null)
+              _number.format(detail.budgetGiftLeft),
+            if (detail.budgetAmountLeft != null)
+              '${_number.format(detail.budgetAmountLeft)} '
+                      '${currencyLabel(detail.currencyId ?? '')}'
+                  .trim(),
+          ],
+        ),
+    ];
+
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
       children: [
         if (image != null)
           GestureDetector(
@@ -371,115 +524,185 @@ class _InfoStep extends StatelessWidget {
               borderRadius: BorderRadius.circular(16),
               child: AspectRatio(
                 aspectRatio: 16 / 9,
-                child: CachedNetworkImage(
-                  imageUrl: _absolute(image),
-                  fit: BoxFit.cover,
-                  errorWidget: (context, _, __) => const SizedBox.shrink(),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    CachedNetworkImage(
+                      imageUrl: _absolute(image),
+                      fit: BoxFit.cover,
+                      errorWidget: (context, _, __) => const SizedBox.shrink(),
+                    ),
+                    Positioned(
+                      right: 10,
+                      bottom: 10,
+                      child: Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.35),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.zoom_out_map,
+                            size: 18, color: Colors.white),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
+        // Asosiy mazmun: nima beriladi (nom AppBar'da turibdi).
         GlassCard(
-          margin: const EdgeInsets.only(top: 12),
+          margin: EdgeInsets.only(top: image != null ? 12 : 0),
           stretch: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(item.name, style: theme.textTheme.titleLarge),
-              if (item.summary.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(item.summary, style: theme.textTheme.bodyLarge),
-              ],
+              Row(
+                children: [
+                  GlassSlot(
+                    padding: const EdgeInsets.all(8),
+                    child: Icon(Icons.card_giftcard, color: primary),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      headline,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        height: 1.25,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
               if (detail.description != null) ...[
-                const SizedBox(height: 8),
-                Text(detail.description!),
+                const SizedBox(height: 12),
+                Text(
+                  detail.description!,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: Colors.grey.shade800,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+              if (item.usedUp) ...[
+                const SizedBox(height: 12),
+                Row(
+                  key: const Key('promotion-used-up'),
+                  children: [
+                    Icon(Icons.check_circle_outline,
+                        size: 18, color: Colors.grey.shade700),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        tr(context, 'promo_used_up'),
+                        style: TextStyle(
+                          color: Colors.grey.shade800,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+        // Muddat, limit, byudjet — bitta kartochkada, ikonkali qatorlar.
+        GlassCard(
+          margin: const EdgeInsets.only(top: 12),
+          stretch: true,
+          child: Column(
+            children: [
+              for (var i = 0; i < info.length; i++) ...[
+                if (i > 0)
+                  Divider(
+                    height: 20,
+                    color: Colors.white.withValues(alpha: 0.7),
+                  ),
+                info[i],
               ],
             ],
           ),
         ),
         if (detail.conditions.isNotEmpty)
-          _section(context, 'promo_conditions', [
-            for (final c in detail.conditions) Text(_conditionText(context, c)),
-          ]),
-        _section(context, 'promo_days', [
-          Text(trp(context, 'promo_period', {
-            'from': _dayFormat.format(item.dateFrom),
-            'to': _dayFormat.format(item.dateTo),
-          })),
-          if (_weekdaysText(context, item.daysOfWeekMask) case final days?)
-            Text(days),
-        ]),
-        if (item.limitPerCustomer != null)
-          _section(context, 'promo_limit', [Text(_limitText(context, item))]),
-        if (detail.budgetGiftLeft != null || detail.budgetAmountLeft != null)
-          _section(context, 'promo_budget', [
-            if (detail.budgetGiftLeft != null)
-              Text(_number.format(detail.budgetGiftLeft)),
-            if (detail.budgetAmountLeft != null)
-              Text(
-                '${_number.format(detail.budgetAmountLeft)} '
-                        '${currencyLabel(detail.currencyId ?? '')}'
-                    .trim(),
-              ),
-          ]),
-        if (detail.files.isNotEmpty)
-          _section(context, 'promo_files', [
-            for (final f in detail.files)
-              InkWell(
-                onTap: () => _open(f),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.attach_file, size: 18),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          f.name,
-                          style: TextStyle(
-                            color: theme.primaryColor,
-                            decoration: TextDecoration.underline,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+          GlassCard(
+            margin: const EdgeInsets.only(top: 12),
+            stretch: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                GlassCardTitle(
+                  icon: Icons.checklist,
+                  title: tr(context, 'promo_conditions'),
                 ),
-              ),
-          ]),
+                for (final c in detail.conditions) ...[
+                  const SizedBox(height: 12),
+                  _ConditionTile(
+                    min: _conditionMin(context, c),
+                    products: c.setText,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        if (detail.files.isNotEmpty)
+          GlassCard(
+            margin: const EdgeInsets.only(top: 12),
+            stretch: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                GlassCardTitle(
+                  icon: Icons.attach_file,
+                  title: tr(context, 'promo_files'),
+                ),
+                const SizedBox(height: 6),
+                for (final f in detail.files)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => _open(f),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        children: [
+                          GlassSlot(
+                            padding: const EdgeInsets.all(6),
+                            child: Icon(Icons.description_outlined,
+                                size: 18, color: primary),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              f.name,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                          Icon(Icons.open_in_new,
+                              size: 18, color: Colors.grey.shade700),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
       ],
     );
   }
 
-  Widget _section(BuildContext context, String key, List<Widget> children) {
-    return GlassCard(
-      margin: const EdgeInsets.only(top: 12),
-      stretch: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            tr(context, key),
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 6),
-          ...children,
-        ],
-      ),
-    );
-  }
-
-  String _conditionText(BuildContext context, PromotionCondition c) {
+  /// Shartning qiymati («kamida 10 dona»); tovarlar ro'yxati alohida.
+  String _conditionMin(BuildContext context, PromotionCondition c) {
     final key = switch (c.measure) {
-      'AMOUNT' => 'promo_cond_amount',
-      'DISTINCT_PRODUCTS' => 'promo_cond_distinct',
-      _ => 'promo_cond_qty',
+      'AMOUNT' => 'promo_cond_min_amount',
+      'DISTINCT_PRODUCTS' => 'promo_cond_min_distinct',
+      _ => 'promo_cond_min_qty',
     };
     return trp(context, key, {
-      'set': c.setText,
       'min': _number.format(c.min),
       'currency': currencyLabel(detail.currencyId ?? ''),
-    }).replaceAll(' ,', ',').trim();
+    }).trim();
   }
 
   /// Hafta kunlari; har kuni bo'lsa `null` (alohida qator kerak emas).
@@ -569,7 +792,27 @@ class _GoodsStep extends StatelessWidget {
     // Kategoriya sarlavhalari faqat ro'yxat uzun va aralash bo'lganda.
     final grouped = paid.length > 10 && categories.length > 1;
 
-    final children = <Widget>[];
+    final children = <Widget>[
+      GlassCard(
+        key: const Key('promotion-goods-hint'),
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(12),
+        stretch: true,
+        child: Row(
+          children: [
+            Icon(Icons.lightbulb_outline,
+                size: 20, color: Theme.of(context).primaryColor),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                tr(context, 'promo_goods_hint'),
+                style: TextStyle(color: Colors.grey.shade800, height: 1.3),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ];
     if (grouped) {
       // Kategoriyasiz tovarlar oxirida, sarlavhasiz.
       final names = [
@@ -608,7 +851,7 @@ class _GoodsStep extends StatelessWidget {
       ));
     }
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
       children: children,
     );
   }
@@ -637,4 +880,146 @@ class _GoodsStep extends StatelessWidget {
           gift: !tappable,
         ),
       );
+}
+
+/// Ma'lumot qatori: ikonka, kichik sarlavha va qiymat(lar).
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({
+    required this.icon,
+    required this.label,
+    required this.values,
+  });
+
+  final IconData icon;
+  final String label;
+  final List<String> values;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        GlassSlot(
+          padding: const EdgeInsets.all(8),
+          child: Icon(icon, size: 20, color: theme.primaryColor),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(color: Colors.grey.shade700),
+              ),
+              const SizedBox(height: 2),
+              for (final v in values)
+                Text(
+                  v,
+                  style: theme.textTheme.bodyLarge
+                      ?.copyWith(fontWeight: FontWeight.w600),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Bitta shart: qiymat belgisi + qaysi tovarlar. Uzun ro'yxat yig'iq
+/// turadi, «Hammasini ko'rsatish» bilan ochiladi.
+class _ConditionTile extends StatefulWidget {
+  const _ConditionTile({required this.min, required this.products});
+
+  final String min;
+  final String products;
+
+  @override
+  State<_ConditionTile> createState() => _ConditionTileState();
+}
+
+class _ConditionTileState extends State<_ConditionTile> {
+  static const _collapsedLines = 3;
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final primary = theme.primaryColor;
+    final style = theme.textTheme.bodyMedium
+        ?.copyWith(color: Colors.grey.shade800, height: 1.4);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: primary.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: primary.withValues(alpha: 0.25)),
+          ),
+          child: Text(
+            widget.min,
+            style: TextStyle(
+              color: primary,
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+            ),
+          ),
+        ),
+        if (widget.products.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final painter = TextPainter(
+                text: TextSpan(text: widget.products, style: style),
+                maxLines: _collapsedLines,
+                textDirection: Directionality.of(context),
+                textScaler: MediaQuery.textScalerOf(context),
+              )..layout(maxWidth: constraints.maxWidth);
+              final long = painter.didExceedMaxLines;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 200),
+                    alignment: Alignment.topCenter,
+                    child: Text(
+                      widget.products,
+                      style: style,
+                      maxLines: _expanded ? null : _collapsedLines,
+                      overflow: _expanded ? null : TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (long)
+                    TextButton.icon(
+                      key: const Key('promotion-condition-toggle'),
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(0, 36),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        foregroundColor: primary,
+                      ),
+                      onPressed: () => setState(() => _expanded = !_expanded),
+                      icon: Icon(
+                        _expanded ? Icons.expand_less : Icons.expand_more,
+                        size: 20,
+                      ),
+                      label: Text(
+                        tr(context,
+                            _expanded ? 'promo_show_less' : 'promo_show_all'),
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
+      ],
+    );
+  }
 }

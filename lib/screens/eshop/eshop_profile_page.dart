@@ -11,7 +11,6 @@ import '../../core/eshop_runtime.dart';
 import '../../core/l10n.dart';
 import '../../core/api_config.dart';
 import '../../core/mysettings.dart';
-import '../../core/promotions_store.dart';
 import '../../models/customer_profile.dart';
 import '../../services/utils.dart';
 import 'eshop_theme.dart';
@@ -66,8 +65,6 @@ class EshopProfilePage extends StatefulWidget {
     this.onOpenOrders,
     this.onOpenClients,
     this.onOpenCards,
-    this.promotions,
-    this.onOpenPromotions,
   });
 
   /// Testlar o'z klientini beradi; `null` bo'lsa [Eshop.instance] ustida
@@ -102,14 +99,6 @@ class EshopProfilePage extends StatefulWidget {
   /// butunlay ilova zimmasida.
   final void Function(BuildContext)? onOpenCards;
 
-  /// «Мои акции» — eski `profile_page.dart` dagi `my_discounts` qatori.
-  ///
-  /// Qator faqat server aksiyalarni bilganda (`available`) va chaqiruvchi
-  /// [onOpenPromotions] bergan bo'lsa chiziladi; profil ochilganda ro'yxat
-  /// yuklanadi.
-  final PromotionsStore? promotions;
-  final void Function(BuildContext)? onOpenPromotions;
-
   /// Chiqish tugaganda chaqiriladi — navigatsiya shu yerda emas, chaqiruvchida
   /// turadi: profil ekrani undan keyin qaysi ekran ochilishini bilmaydi.
   final void Function(BuildContext)? onLoggedOut;
@@ -136,9 +125,6 @@ class _EshopProfilePageState extends State<EshopProfilePage> {
   @override
   void initState() {
     super.initState();
-    widget.promotions?.addListener(_promotionsChanged);
-    final promotions = widget.promotions;
-    if (promotions != null) unawaited(promotions.load());
     final injected = widget.api;
     if (injected != null) {
       _api = injected;
@@ -148,16 +134,6 @@ class _EshopProfilePageState extends State<EshopProfilePage> {
     } else {
       _bootstrap();
     }
-  }
-
-  @override
-  void dispose() {
-    widget.promotions?.removeListener(_promotionsChanged);
-    super.dispose();
-  }
-
-  void _promotionsChanged() {
-    if (mounted) setState(() {});
   }
 
   Future<void> _bootstrap() async {
@@ -500,7 +476,6 @@ class _EshopProfilePageState extends State<EshopProfilePage> {
     final openOrders = widget.onOpenOrders;
     final openClients = widget.onOpenClients;
     final openCards = widget.onOpenCards;
-    final openPromotions = widget.onOpenPromotions;
     final rows = <Widget>[
       _MenuRow(
         key: const Key('profile-language'),
@@ -508,17 +483,6 @@ class _EshopProfilePageState extends State<EshopProfilePage> {
         label: tr(context, 'language'),
         onTap: () => _selectLanguage(settings),
       ),
-      // «Мои акции» — eski ekranda tildan keyingi qator (`Icons.card_giftcard`).
-      if (openPromotions != null &&
-          widget.promotions?.availability == PromotionsAvailability.available)
-        _MenuRow(
-          key: const Key('profile-promotions'),
-          icon: Icons.card_giftcard,
-          label: tr(context, 'my_discounts'),
-          // Eski ekranda sariq edi (`yellow.shade100`, chegara `yellow 0.3`).
-          tint: Colors.yellow,
-          onTap: () => openPromotions(context),
-        ),
       if (openOrders != null)
         _MenuRow(
           key: const Key('profile-orders'),

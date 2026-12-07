@@ -343,6 +343,16 @@ class _EshopShellState extends State<EshopShell> with WidgetsBindingObserver {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
   }
 
+  /// «Мои акции» ro'yxati (Main tabidagi bo'limdan).
+  void _openPromotions(BuildContext context) {
+    final store = _promotionsStore;
+    if (store == null) return;
+    _push(
+      context,
+      EshopPromotionsPage(store: store, onOpen: _openPromotion),
+    );
+  }
+
   /// Aksiya kartochkasi. Savat va hisobchi tayyor bo'lmasa (ular birga
   /// quriladi) hech narsa ochilmaydi.
   void _openPromotion(BuildContext context, int id) {
@@ -391,7 +401,11 @@ class _EshopShellState extends State<EshopShell> with WidgetsBindingObserver {
   Widget _page(_Tab tab) {
     switch (tab) {
       case _Tab.dashboard:
-        return EshopDashboardPage(salesHold: _salesHold);
+        return EshopDashboardPage(
+          salesHold: _salesHold,
+          promotions: _promotionsStore,
+          onOpenPromotions: _promotionsStore == null ? null : _openPromotions,
+        );
       case _Tab.catalog:
         // Katalog o'z `EshopScaffold` ini o'zi beradi: yuqori panelda
         // sarlavha emas, qidiruv maydoni turadi (eski ilovadagidek).
@@ -430,16 +444,6 @@ class _EshopShellState extends State<EshopShell> with WidgetsBindingObserver {
           // Qator **faqat** `cardApi: true` bo'lganda chiziladi — buni
           // profil ekranining o'zi hal qiladi (§8.5.7, Q159).
           onOpenCards: (ctx) => _push(ctx, const EshopCardBookPage()),
-          promotions: _promotionsStore,
-          onOpenPromotions: _promotionsStore == null
-              ? null
-              : (ctx) => _push(
-                    ctx,
-                    EshopPromotionsPage(
-                      store: _promotionsStore!,
-                      onOpen: _openPromotion,
-                    ),
-                  ),
         );
     }
   }

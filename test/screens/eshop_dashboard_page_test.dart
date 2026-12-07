@@ -10,8 +10,10 @@ import 'package:flutter_djolis/api/dashboard_api.dart';
 import 'package:flutter_djolis/api/online_payments_api.dart';
 import 'package:flutter_djolis/api/orders_api.dart';
 import 'package:flutter_djolis/api/payments_api.dart';
+import 'package:flutter_djolis/api/promotions_api.dart';
 import 'package:flutter_djolis/core/api_client.dart';
 import 'package:flutter_djolis/core/mysettings.dart';
+import 'package:flutter_djolis/core/promotions_store.dart';
 import 'package:flutter_djolis/screens/eshop/eshop_card_payment_page.dart';
 import 'package:flutter_djolis/screens/eshop/eshop_cash_qr_page.dart';
 import 'package:flutter_djolis/screens/eshop/eshop_consignment_page.dart';
@@ -1137,6 +1139,77 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(EshopConsignmentPage), findsOneWidget);
+    });
+  });
+
+  group('«Mening aksiyalarim» bo\'limi', () {
+    Future<PromotionsStore> store(http.Response Function() respond) async {
+      final api = PromotionsApi(
+        makeClient(await loggedInSession(), (req) async => respond()),
+      );
+      return PromotionsStore(api);
+    }
+
+    String item(int id, String name) =>
+        '{"id":$id,"code":"AK$id","name":"$name","summary":"s",'
+        '"rewardKind":"GIFT","dateFrom":"2026-12-01",'
+        '"dateTo":"2026-12-31","standalone":false}';
+
+    Future<void> show(
+      WidgetTester tester,
+      PromotionsStore s, {
+      void Function(BuildContext)? onOpen,
+    }) async {
+      final apis = await _makeApis(_handler([]));
+      await tester.pumpWidget(_wrapped(EshopDashboardPage(
+        api: apis.api,
+        ordersApi: apis.orders,
+        promotions: s,
+        onOpenPromotions: onOpen,
+      )));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('available — bo\'lim, soni va nomlari; bosilsa ro\'yxat',
+        (tester) async {
+      final s = await store(
+        () => http.Response('[${item(1, '10%')},${item(2, '5+1')}]', 200),
+      );
+      var opened = 0;
+      await show(tester, s, onOpen: (_) => opened++);
+
+      final row = find.byKey(const Key('dashboard-promotions'));
+      expect(row, findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('dashboard-promotions-count')),
+          matching: find.text('2'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('10% · 5+1'), findsOneWidget);
+      await tester.ensureVisible(row);
+      await tester.tap(row);
+      expect(opened, 1);
+    });
+
+    testWidgets('unsupported (404) — bo\'lim yo\'q', (tester) async {
+      final s = await store(() => http.Response('', 404));
+      await show(tester, s, onOpen: (_) {});
+      expect(find.byKey(const Key('dashboard-promotions')), findsNothing);
+    });
+
+    testWidgets('ro\'yxat bo\'sh — bo\'lim yo\'q', (tester) async {
+      final s = await store(() => http.Response('[]', 200));
+      await show(tester, s, onOpen: (_) {});
+      expect(find.byKey(const Key('dashboard-promotions')), findsNothing);
+    });
+
+    testWidgets('chaqiruvchi funksiya bermasa bo\'lim yo\'q', (tester) async {
+      final s = await store(() => http.Response('[${item(1, '10%')}]', 200));
+      await show(tester, s);
+      expect(find.byKey(const Key('dashboard-promotions')), findsNothing);
     });
   });
 }

@@ -169,8 +169,9 @@ void main() {
     expect(find.text('10+1 Krem'), findsWidgets);
     expect(find.text('10 ta olsangiz 1 ta bepul'), findsOneWidget);
     expect(find.textContaining('Dekabr davomida'), findsOneWidget);
-    // Shart: setText + min.
-    expect(find.text('Krem A, Krem B: kamida 10 dona'), findsOneWidget);
+    // Shart: qiymat belgisi va tovarlar alohida.
+    expect(find.text('Kamida 10 dona'), findsOneWidget);
+    expect(find.text('Krem A, Krem B'), findsOneWidget);
     // Kunlar: sanalar va hafta kunlari (maska 3 = dushanba, seshanba).
     expect(find.text('01.12.2026 – 31.12.2026'), findsOneWidget);
     expect(find.textContaining('Du, Se'), findsOneWidget);

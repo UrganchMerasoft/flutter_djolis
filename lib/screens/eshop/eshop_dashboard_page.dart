@@ -15,6 +15,7 @@ import '../../core/api_exception.dart';
 import '../../core/eshop_runtime.dart';
 import '../../core/l10n.dart';
 import '../../core/mysettings.dart';
+import '../../core/promotions_store.dart';
 import '../../core/sales_hold_store.dart';
 import '../../models/cash_payment_qr.dart';
 import '../../models/consignment.dart';
@@ -27,6 +28,7 @@ import 'eshop_card_book_page.dart';
 import 'eshop_card_payment_page.dart';
 import 'eshop_cash_qr_page.dart';
 import 'eshop_consignment_page.dart';
+import 'eshop_free_label.dart';
 import 'eshop_payment_page.dart';
 import 'eshop_sales_hold_banner.dart';
 import 'eshop_theme.dart';
@@ -108,6 +110,8 @@ class EshopDashboardPage extends StatefulWidget {
     this.cashQrApi,
     this.consignmentApi,
     this.salesHold,
+    this.promotions,
+    this.onOpenPromotions,
   });
 
   /// Testlar o'z klientini beradi; `null` bo'lsa [Eshop.instance] ustida
@@ -143,6 +147,12 @@ class EshopDashboardPage extends StatefulWidget {
   /// «Blok» holati (2026-12-03): blokda logotip ostida banner chiziladi.
   /// `null` — banner yo'q.
   final SalesHoldStore? salesHold;
+
+  /// «Мои акции» bo'limi — «To'lov» va «Ma'lumotlar» orasida. Server
+  /// aksiyalarni bilsa va ro'yxat bo'sh bo'lmasa, hamda [onOpenPromotions]
+  /// berilgan bo'lsa chiziladi.
+  final PromotionsStore? promotions;
+  final void Function(BuildContext)? onOpenPromotions;
 
   @override
   State<EshopDashboardPage> createState() => _EshopDashboardPageState();
@@ -209,6 +219,7 @@ class _EshopDashboardPageState extends State<EshopDashboardPage> {
   @override
   void initState() {
     super.initState();
+    _watchPromotions(null, widget.promotions);
     final injected = widget.api;
     final injectedOrders = widget.ordersApi;
     if (injected != null && injectedOrders != null) {
@@ -223,6 +234,32 @@ class _EshopDashboardPageState extends State<EshopDashboardPage> {
     } else {
       _bootstrap();
     }
+  }
+
+  @override
+  void didUpdateWidget(covariant EshopDashboardPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Aksiyalar store'i savat bilan birga keyinroq quriladi.
+    if (oldWidget.promotions != widget.promotions) {
+      _watchPromotions(oldWidget.promotions, widget.promotions);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.promotions?.removeListener(_promotionsChanged);
+    super.dispose();
+  }
+
+  void _watchPromotions(PromotionsStore? old, PromotionsStore? next) {
+    old?.removeListener(_promotionsChanged);
+    if (next == null) return;
+    next.addListener(_promotionsChanged);
+    unawaited(next.load());
+  }
+
+  void _promotionsChanged() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _bootstrap() async {
@@ -305,6 +342,7 @@ class _EshopDashboardPageState extends State<EshopDashboardPage> {
         // Pastga tortish blok holatini ham yangilaydi: ofis uni web'da
         // istalgan payt oladi va push kelmaydi.
         if (widget.salesHold != null) widget.salesHold!.refresh(),
+        if (widget.promotions != null) widget.promotions!.load(force: true),
         _loadDebt(),
         _loadCreditLimit(),
         _loadCashback(),
@@ -471,6 +509,10 @@ class _EshopDashboardPageState extends State<EshopDashboardPage> {
                 showCurrency: false,
               ),
             if (showCashQr) _cashQrRow(),
+          ],
+          if (_showPromotions) ...[
+            _sectionHeading(tr(context, 'my_discounts')),
+            _promotionsRow(),
           ],
           if (showConsignment) ...[
             _sectionHeading(tr(context, 'cons_section')),
@@ -747,6 +789,107 @@ class _EshopDashboardPageState extends State<EshopDashboardPage> {
                   showCurrency && currencyLabel(row.currencyId).isNotEmpty
                       ? 'Uzcard, Humo · ${currencyLabel(row.currencyId)}'
                       : 'Uzcard, Humo',
+                  style: const TextStyle(fontSize: 13, color: Colors.black),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 16),
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.6),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.arrow_forward_ios_rounded,
+              color: primary,
+              size: 16,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  bool get _showPromotions {
+    final store = widget.promotions;
+    return widget.onOpenPromotions != null &&
+        store != null &&
+        store.availability == PromotionsAvailability.available &&
+        store.items.isNotEmpty;
+  }
+
+  /// «Мои акции» qatori — karta to'lovi qatori bilan bir xil ko'rinishda:
+  /// sovg'a belgisi, nom, ostida aksiyalar nomlari, o'ngda chevron. Soni
+  /// belgida ko'rsatiladi.
+  Widget _promotionsRow() {
+    final primary = Theme.of(context).primaryColor;
+    final items = widget.promotions!.items;
+    return GlassCard(
+      key: const Key('dashboard-promotions'),
+      margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      borderRadius: 24,
+      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 24),
+      onTap: () => widget.onOpenPromotions!(context),
+      child: Row(
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              const GlassSlot(
+                padding: EdgeInsets.all(12),
+                borderRadius: 14,
+                borderColor: Colors.white,
+                child: Icon(Icons.card_giftcard_rounded,
+                    color: Colors.black, size: 28),
+              ),
+              Positioned(
+                right: -6,
+                top: -6,
+                child: Container(
+                  key: const Key('dashboard-promotions-count'),
+                  constraints:
+                      const BoxConstraints(minWidth: 22, minHeight: 22),
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: EshopFreeLabel.color,
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(color: Colors.white, width: 1.5),
+                  ),
+                  child: Text(
+                    '${items.length}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  tr(context, 'my_discounts'),
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    color: primary,
+                    letterSpacing: 0.3,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  items.map((p) => p.name).join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 13, color: Colors.black),
                 ),
               ],

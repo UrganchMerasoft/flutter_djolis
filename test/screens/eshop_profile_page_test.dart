@@ -1,15 +1,11 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_djolis/api/dashboard_api.dart';
 import 'package:flutter_djolis/api/payments_api.dart';
-import 'package:flutter_djolis/api/promotions_api.dart';
-import 'package:flutter_djolis/core/promotions_store.dart';
 import 'package:flutter_djolis/core/mysettings.dart';
 import 'package:flutter_djolis/screens/eshop/eshop_profile_page.dart';
-import 'package:flutter_djolis/screens/eshop/eshop_theme.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -88,8 +84,6 @@ void main() {
     void Function(BuildContext)? onOpenOrders,
     void Function(BuildContext)? onOpenClients,
     void Function(BuildContext)? onOpenCards,
-    PromotionsStore? promotions,
-    void Function(BuildContext)? onOpenPromotions,
     TargetPlatform? platform,
   }) async {
     // Ekran endi eski ekrandagidek uzun (avatar + har maydon alohida karta +
@@ -122,8 +116,6 @@ void main() {
               onOpenOrders: onOpenOrders,
               onOpenClients: onOpenClients,
               onOpenCards: onOpenCards,
-              promotions: promotions,
-              onOpenPromotions: onOpenPromotions,
             ),
           ),
         ),
@@ -667,59 +659,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('profile-cards')), findsNothing);
-    });
-  });
-
-  group('Mening aksiyalarim qatori', () {
-    Future<PromotionsStore> store(http.Response Function() respond) async {
-      final api = PromotionsApi(
-        makeClient(await loggedInSession(), (req) async => respond()),
-      );
-      return PromotionsStore(api);
-    }
-
-    const item = '{"id":31,"code":"AK","name":"10+1","summary":"s",'
-        '"rewardKind":"GIFT","dateFrom":"2026-12-01",'
-        '"dateTo":"2026-12-31","standalone":false}';
-
-    testWidgets('unsupported — profil qatori yo\'q', (tester) async {
-      final s = await store(() => http.Response('', 404));
-      await show(tester, always(_profileJson()),
-          promotions: s, onOpenPromotions: (_) {});
-      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-      await tester.pumpAndSettle();
-
-      expect(find.byKey(const Key('profile-promotions')), findsNothing);
-    });
-
-    testWidgets('available — qator bor, bosilsa ro\'yxat', (tester) async {
-      final s = await store(() => http.Response('[$item]', 200));
-      var opened = 0;
-      await show(tester, always(_profileJson()),
-          promotions: s, onOpenPromotions: (_) => opened++);
-      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-      await tester.pumpAndSettle();
-
-      final row = find.byKey(const Key('profile-promotions'));
-      expect(row, findsOneWidget);
-      expect(find.byIcon(Icons.card_giftcard), findsOneWidget);
-      // Eski ekrandagidek sariq (legacy-v1.0.40 profile_page).
-      final card = tester.widget<GlassCard>(
-        find.descendant(of: row, matching: find.byType(GlassCard)).first,
-      );
-      expect(card.tint, Colors.yellow);
-      await tester.ensureVisible(row);
-      await tester.tap(row);
-      expect(opened, 1);
-    });
-
-    testWidgets('chaqiruvchi funksiya bermasa qator yo\'q', (tester) async {
-      final s = await store(() => http.Response('[$item]', 200));
-      await show(tester, always(_profileJson()), promotions: s);
-      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-      await tester.pumpAndSettle();
-
-      expect(find.byKey(const Key('profile-promotions')), findsNothing);
     });
   });
 }

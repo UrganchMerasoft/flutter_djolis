@@ -42,7 +42,16 @@ class EshopCartPage extends StatefulWidget {
     this.promotionsStore,
     this.cashbackRate,
     this.isActive = true,
+    this.title,
+    this.header,
   });
+
+  /// AppBar sarlavhasi; `null` bo'lsa «Корзина». Aksiya kartochkasining
+  /// «Итог» qadami aksiya nomini beradi.
+  final String? title;
+
+  /// Ro'yxat ustidagi qism (aksiya kartochkasining qadamlar paneli).
+  final Widget? header;
 
   /// Testlar o'z store'ini beradi; `null` bo'lsa [SharedPreferences] ustida
   /// quriladi va saqlangan savat o'qiladi.
@@ -187,16 +196,20 @@ class _EshopCartPageState extends State<EshopCartPage> {
   @override
   Widget build(BuildContext context) {
     final store = _store;
+    // Store hali qurilmagan (prefs kutilyapti) — foydalanuvchi uchun bu ham
+    // yuklanish.
+    final Widget body = store == null
+        ? const EshopLoader()
+        : store.isEmpty
+            ? const _EmptyCart()
+            : _lines(store);
+    final header = widget.header;
     return EshopScaffold(
       appBar: eshopAppBar(context,
-          title: tr(context, 'home_card'), centerTitle: true),
-      // Store hali qurilmagan (prefs kutilyapti) — foydalanuvchi uchun bu ham
-      // yuklanish.
-      body: store == null
-          ? const EshopLoader()
-          : store.isEmpty
-              ? const _EmptyCart()
-              : _lines(store),
+          title: widget.title ?? tr(context, 'home_card'), centerTitle: true),
+      body: header == null
+          ? body
+          : Column(children: [header, Expanded(child: body)]),
       // Bo'sh savatda summalar paneli ko'rsatilmaydi: yig'ish uchun narsa yo'q.
       bottomNavigationBar: store == null || store.isEmpty
           ? null
