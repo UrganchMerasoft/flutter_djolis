@@ -35,3 +35,9 @@ doc/api/
 # qurilish yiqiladi.
 !pubspec.lock
 !**/ios/Podfile.lock
+
+# Video qo'llanma: oraliq va qayta yasaladigan fayllar
+docs/video/build/
+docs/video/voice/
+docs/video/*.mp4
+docs/video/**/__pycache__/
