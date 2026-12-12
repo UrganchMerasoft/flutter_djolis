@@ -1263,7 +1263,7 @@ void main() {
 
       // Format savat ekranidagi bilan bir xil (ru guruhlash).
       expect(
-        find.text('  ( ${_money.format(84630)} UZS )'),
+        find.text('Balans: ${_money.format(84630)} UZS'),
         findsOneWidget,
       );
     });

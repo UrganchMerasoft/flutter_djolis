@@ -1522,22 +1522,21 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
-                            // Hamyon qoldig'i — eski ekrandagi kabi usul nomidan
-                            // keyin qavs ichida. Server qoldiqni bermasa qavs
-                            // **umuman chizilmaydi**: nol o'ylab topilmaydi.
-                            if (balance != null)
-                              Flexible(
-                                child: Text(
-                                  '  ( $balance )',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: Colors.grey.shade800,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
                           ],
                         ),
+                        // Hamyon qoldig'i nom ostida: nom bilan bir qatorga
+                        // sig'maganda ikkalasi ham qisqarib qolardi. Server
+                        // qoldiqni bermasa qator **umuman chizilmaydi** —
+                        // nol o'ylab topilmaydi.
+                        if (balance != null)
+                          Text(
+                            '${tr(context, 'balance')}: $balance',
+                            key: const Key('checkout-cashback-balance'),
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Colors.grey.shade800,
+                            ),
+                          ),
                         // Keshbek sababi uzun: nom bilan bir qatorga
                         // sig'maydi, shuning uchun ostida alohida qator.
                         if (promoBlocked)
