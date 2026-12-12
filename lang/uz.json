@@ -164,7 +164,7 @@
   "pre_paid": "Haqdor",
   "in_debt": "Qarzga",
   "credit_closed_short": "— bu oyda yopiq",
-  "cashback_promo_short": "— aksiyada mavjud emas",
+  "cashback_promo_short": "Aksiyali buyurtmada mavjud emas",
   "cashback_not_for_promo": "Aksiyadagi mahsulotlarni keshbek orqali to'lab bo'lmaydi. Boshqa to'lov usulini tanlang",
   "credit_closed_until": "— {date} dan",
   "cashback": "Keshbek",

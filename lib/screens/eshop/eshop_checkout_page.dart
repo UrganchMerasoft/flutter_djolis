@@ -1484,54 +1484,69 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
             borderRadius: BorderRadius.circular(20),
             onTap: _sending || closed ? null : () => _selectMethod(method),
             child: Container(
-              height: 60,
-              padding: const EdgeInsets.only(left: 15, right: 15),
+              // Balandlik kamida 60: yopiq keshbekning sababi ikki qatorga
+              // tushsa, panel o'sadi va matn kesilmaydi.
+              constraints: const BoxConstraints(minHeight: 60),
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
               child: Row(
                 children: [
                   Expanded(
-                    child: Row(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Flexible(
-                          child: Text(
-                            _methodLabel(context, method),
-                            style: TextStyle(
-                              fontWeight: FontWeight.w500,
-                              fontSize: 16,
-                              color: closed ? Colors.grey.shade600 : null,
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                _methodLabel(context, method),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w500,
+                                  fontSize: 16,
+                                  color: closed ? Colors.grey.shade600 : null,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                            // Yopiq usulda sabab o'sha qatorda: mijoz nega
+                            // bosilmayotganini qidirib yurmasin.
+                            if (creditClosed)
+                              Flexible(
+                                child: Text(
+                                  '  ${_creditClosedNote()}',
+                                  key: const Key('checkout-credit-closed'),
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: Colors.grey.shade600,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            // Hamyon qoldig'i — eski ekrandagi kabi usul nomidan
+                            // keyin qavs ichida. Server qoldiqni bermasa qavs
+                            // **umuman chizilmaydi**: nol o'ylab topilmaydi.
+                            if (balance != null)
+                              Flexible(
+                                child: Text(
+                                  '  ( $balance )',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: Colors.grey.shade800,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
                         ),
-                        // Yopiq usulda sabab o'sha qatorda: mijoz nega
-                        // bosilmayotganini qidirib yurmasin.
-                        if (closed)
-                          Flexible(
-                            child: Text(
-                              creditClosed
-                                  ? '  ${_creditClosedNote()}'
-                                  : '  ${tr(context, 'cashback_promo_short')}',
-                              key: Key(creditClosed
-                                  ? 'checkout-credit-closed'
-                                  : 'checkout-cashback-promo'),
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: Colors.grey.shade600,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        // Hamyon qoldig'i — eski ekrandagi kabi usul nomidan
-                        // keyin qavs ichida. Server qoldiqni bermasa qavs
-                        // **umuman chizilmaydi**: nol o'ylab topilmaydi.
-                        if (balance != null)
-                          Flexible(
-                            child: Text(
-                              '  ( $balance )',
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: Colors.grey.shade800,
-                              ),
-                              overflow: TextOverflow.ellipsis,
+                        // Keshbek sababi uzun: nom bilan bir qatorga
+                        // sig'maydi, shuning uchun ostida alohida qator.
+                        if (promoBlocked)
+                          Text(
+                            tr(context, 'cashback_promo_short'),
+                            key: const Key('checkout-cashback-promo'),
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Colors.grey.shade600,
                             ),
                           ),
                       ],

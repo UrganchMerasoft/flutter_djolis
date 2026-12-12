@@ -167,7 +167,7 @@
   "pre_paid": "Предоплата",
   "in_debt": "В долги",
   "credit_closed_short": "— в этом месяце закрыто",
-  "cashback_promo_short": "— недоступно по акции",
+  "cashback_promo_short": "Недоступно для заказа по акции",
   "cashback_not_for_promo": "Товары по акции нельзя оплатить кешбэком. Выберите другой способ оплаты",
   "credit_closed_until": "— с {date}",
   "cashback": "Кэшбэк",

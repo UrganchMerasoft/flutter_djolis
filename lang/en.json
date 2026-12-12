@@ -167,7 +167,7 @@
   "pre_paid": "Pre-paid",
   "in_debt": "For consignment",
   "credit_closed_short": "— closed this month",
-  "cashback_promo_short": "— not available with promotions",
+  "cashback_promo_short": "Not available for promotion orders",
   "cashback_not_for_promo": "Promotion items cannot be paid with cashback. Choose another payment method",
   "credit_closed_until": "— from {date}",
   "cashback": "Cashback",
