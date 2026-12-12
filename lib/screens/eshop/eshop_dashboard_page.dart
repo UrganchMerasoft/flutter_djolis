@@ -12,6 +12,7 @@ import '../../api/online_payments_api.dart';
 import '../../api/orders_api.dart';
 import '../../api/payments_api.dart';
 import '../../core/api_exception.dart';
+import '../../core/cashback_rate_store.dart';
 import '../../core/eshop_runtime.dart';
 import '../../core/l10n.dart';
 import '../../core/mysettings.dart';
@@ -112,7 +113,14 @@ class EshopDashboardPage extends StatefulWidget {
     this.salesHold,
     this.promotions,
     this.onOpenPromotions,
+    this.cashbackRate,
   });
+
+  /// Kunlik kurs (`/eshop/cashback/rate`): faqat so'mda kelgan to'lov (Ipak
+  /// Yo'li, Payme, …) lentada buyurtma valyutasiga (dollarga) o'girib
+  /// ko'rsatiladi, ostida asl so'm summasi (egasining qarori, 2026-12-12).
+  /// Server lentada dollar summasini bermaydi; kurs yo'q bo'lsa faqat so'm.
+  final CashbackRateStore? cashbackRate;
 
   /// Testlar o'z klientini beradi; `null` bo'lsa [Eshop.instance] ustida
   /// quriladi.
@@ -220,6 +228,8 @@ class _EshopDashboardPageState extends State<EshopDashboardPage> {
   void initState() {
     super.initState();
     _watchPromotions(null, widget.promotions);
+    widget.cashbackRate?.addListener(_rateChanged);
+    unawaited(widget.cashbackRate?.refresh());
     final injected = widget.api;
     final injectedOrders = widget.ordersApi;
     if (injected != null && injectedOrders != null) {
@@ -243,11 +253,21 @@ class _EshopDashboardPageState extends State<EshopDashboardPage> {
     if (oldWidget.promotions != widget.promotions) {
       _watchPromotions(oldWidget.promotions, widget.promotions);
     }
+    if (oldWidget.cashbackRate != widget.cashbackRate) {
+      oldWidget.cashbackRate?.removeListener(_rateChanged);
+      widget.cashbackRate?.addListener(_rateChanged);
+      unawaited(widget.cashbackRate?.refresh());
+    }
+  }
+
+  void _rateChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
     widget.promotions?.removeListener(_promotionsChanged);
+    widget.cashbackRate?.removeListener(_rateChanged);
     super.dispose();
   }
 
@@ -343,6 +363,7 @@ class _EshopDashboardPageState extends State<EshopDashboardPage> {
         // istalgan payt oladi va push kelmaydi.
         if (widget.salesHold != null) widget.salesHold!.refresh(),
         if (widget.promotions != null) widget.promotions!.load(force: true),
+        if (widget.cashbackRate != null) widget.cashbackRate!.refresh(),
         _loadDebt(),
         _loadCreditLimit(),
         _loadCashback(),
@@ -685,11 +706,12 @@ class _EshopDashboardPageState extends State<EshopDashboardPage> {
   ///
   /// `amount == 0` qatorlar yashiriladi ("Ochiq bo'shliqlar"): "0 USD" kartasi
   /// mijozga hech narsa aytmaydi. Ishora ma'noli — musbat = qarzdor, manfiy =
-  /// oldindan to'lov; eski ekrandagidek rang ham shunga qarab: qizil / yashil.
+  /// oldindan to'lov. Oldindan to'lov asosiy ekranda **ko'rsatilmaydi**
+  /// (egasining qarori, 2026-12-12): faqat shu bo'lsa — «qarz yo'q».
   Widget? _debtCard() {
     final debts = _debt.value;
     if (debts == null) return null;
-    final rows = debts.where((d) => d.amount != 0).toList();
+    final rows = debts.where((d) => d.amount > 0).toList();
 
     return _StatCard(
       key: const Key('dashboard-debt'),
@@ -1276,7 +1298,10 @@ class _EshopDashboardPageState extends State<EshopDashboardPage> {
           for (final entry in feed.items)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: _TimelineRow(entry: entry),
+              child: _TimelineRow(
+                entry: entry,
+                rate: widget.cashbackRate?.value,
+              ),
             ),
       ],
     );
@@ -1302,9 +1327,38 @@ class _EshopDashboardPageState extends State<EshopDashboardPage> {
 /// hali faktura qilinmagan") **bir xil emas**, ularni `isEmpty` bilan bitta
 /// shartga qo'shib yuborish jim bug bo'ladi.
 class _TimelineRow extends StatelessWidget {
-  const _TimelineRow({required this.entry});
+  const _TimelineRow({required this.entry, this.rate});
 
   final TimelineEntry entry;
+
+  /// Kunlik kurs: so'mdagi to'lovni dollarga o'girish uchun.
+  final CashbackRate? rate;
+
+  /// To'lov (`CASH`) faqat keshbek valyutasida (so'mda) kelsa — shu summa
+  /// buyurtma valyutasida (dollarda), kunlik kurs bilan, 2 xonagacha.
+  /// Boshqa hollarda `null`: summalar o'z holicha chiziladi.
+  DebtAmount? _converted() {
+    final totals = entry.totals;
+    final r = rate;
+    final from = r?.cashbackCurrencyId;
+    final to = r?.orderCurrencyId;
+    final value = r?.rate?.toDouble();
+    if (entry.docType != 'CASH' ||
+        totals.isEmpty ||
+        from == null ||
+        to == null ||
+        from == to ||
+        value == null ||
+        value <= 0 ||
+        totals.any((t) => t.currencyId != from)) {
+      return null;
+    }
+    final sum = totals.fold<double>(0, (a, t) => a + t.amount);
+    return DebtAmount(
+      currencyId: to,
+      amount: (sum / value * 100).round() / 100,
+    );
+  }
 
   /// Legacy `doc_type` → yangi `type` (§9). Noma'lum tur **xom holda**
   /// chiziladi: server yangi qiymat qo'shsa tasma yiqilmaydi va qator
@@ -1332,6 +1386,7 @@ class _TimelineRow extends StatelessWidget {
         .textTheme
         .bodySmall
         ?.copyWith(color: Colors.grey.shade700);
+    final converted = _converted();
     final labelKey = _typeLabelKeys[entry.docType];
     final label = labelKey != null
         ? tr(context, labelKey)
@@ -1393,6 +1448,19 @@ class _TimelineRow extends StatelessWidget {
               // buzmaydi: shunchaki summa chizilmaydi. Aralash valyutali
               // hujjatda esa hamma qator chiqadi va ular **qo'shilmaydi**
               // (konvertatsiya taqiqlangan, Q90.11).
+              // So'mdagi to'lov: avval dollar, ostida kulrang asl so'm.
+              if (converted != null) ...[
+                Text(
+                  _money(converted.amount, converted.currencyId),
+                  key: const Key('timeline-converted'),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: converted.amount < 0 ? Colors.red.shade700 : null,
+                      ),
+                ),
+                for (final total in entry.totals)
+                  Text(_money(total.amount, total.currencyId), style: muted),
+              ] else
               for (final total in entry.totals)
                 Text(
                   _money(total.amount, total.currencyId),

@@ -405,6 +405,7 @@ class _EshopShellState extends State<EshopShell> with WidgetsBindingObserver {
           salesHold: _salesHold,
           promotions: _promotionsStore,
           onOpenPromotions: _promotionsStore == null ? null : _openPromotions,
+          cashbackRate: _cashbackRate,
         );
       case _Tab.catalog:
         // Katalog o'z `EshopScaffold` ini o'zi beradi: yuqori panelda

@@ -12,8 +12,11 @@ import 'package:flutter_djolis/api/orders_api.dart';
 import 'package:flutter_djolis/api/payments_api.dart';
 import 'package:flutter_djolis/api/promotions_api.dart';
 import 'package:flutter_djolis/core/api_client.dart';
+import 'package:flutter_djolis/core/cashback_rate_store.dart';
+import 'package:flutter_djolis/core/decimal.dart';
 import 'package:flutter_djolis/core/mysettings.dart';
 import 'package:flutter_djolis/core/promotions_store.dart';
+import 'package:flutter_djolis/models/cashback.dart';
 import 'package:flutter_djolis/screens/eshop/eshop_card_payment_page.dart';
 import 'package:flutter_djolis/screens/eshop/eshop_cash_qr_page.dart';
 import 'package:flutter_djolis/screens/eshop/eshop_consignment_page.dart';
@@ -214,12 +217,17 @@ Future<({DashboardApi api, OrdersApi orders})> _makeApis(
 
 Future<void> _show(
   WidgetTester tester,
-  ({DashboardApi api, OrdersApi orders}) apis,
-) {
+  ({DashboardApi api, OrdersApi orders}) apis, {
+  CashbackRateStore? cashbackRate,
+}) {
   // `MySettings` kerak emas: ikkala API ham berilgan, demak ekran
   // `Eshop.instance` ga chiqmaydi.
   return tester.pumpWidget(
-    _wrapped(EshopDashboardPage(api: apis.api, ordersApi: apis.orders)),
+    _wrapped(EshopDashboardPage(
+      api: apis.api,
+      ordersApi: apis.orders,
+      cashbackRate: cashbackRate,
+    )),
   );
 }
 
@@ -303,7 +311,7 @@ void main() {
       _handler(calls, onDebt: (_) => _json([
             _debtRow('USD', 190),
             _debtRow('UZS', 320),
-            // Manfiy = oldindan to'lov.
+            // Manfiy = oldindan to'lov: asosiy ekranda ko'rsatilmaydi.
             _debtRow('EUR', -45),
             // Nol summali qator yashiriladi ("Ochiq bo'shliqlar").
             _debtRow('AED', 0),
@@ -317,7 +325,8 @@ void main() {
     expect(_amount('190', ''), findsOneWidget);
     expect(find.text('USD'), findsNothing);
     expect(_amount('320', 'UZS'), findsOneWidget);
-    expect(_amount('45', 'EUR'), findsOneWidget);
+    expect(_amount('45', 'EUR'), findsNothing);
+    expect(find.text('EUR'), findsNothing);
     // Nol summali qator: na raqam, na valyuta birligi chiziladi.
     expect(find.text('AED'), findsNothing);
     expect(_amount('0', 'AED'), findsNothing);
@@ -325,10 +334,9 @@ void main() {
     // uni summasi bo'yicha qidiramiz.
     expect(_inCard('dashboard-debt', '190'), findsOneWidget);
     expect(_inCard('dashboard-debt', 'UZS'), findsOneWidget);
-    expect(_inCard('dashboard-debt', 'EUR'), findsOneWidget);
 
     expect(find.text('Qarzdorlik'), findsNWidgets(2));
-    expect(find.text('Oldindan to\'lov'), findsOneWidget);
+    expect(find.text('Oldindan to\'lov'), findsNothing);
   });
 
   testWidgets('hasLimit false bo\'lsa kredit limiti bloki umuman yo\'q',
@@ -621,8 +629,10 @@ void main() {
     await _show(tester, apis);
     await tester.pumpAndSettle();
 
-    expect(_amount('98', ''), findsOneWidget);
-    expect(_inCard('dashboard-debt', 'Oldindan to\'lov'), findsOneWidget);
+    // Oldindan to'lov kartada ko'rsatilmaydi (2026-12-12) — «qarz yo'q».
+    expect(_amount('98', ''), findsNothing);
+    expect(_inCard('dashboard-debt', 'Oldindan to\'lov'), findsNothing);
+    expect(_inCard('dashboard-debt', 'Qarzingiz yo\'q'), findsOneWidget);
     expect(find.byKey(const Key('dashboard-pay-USD')), findsOneWidget);
     // Valyuta qatori bitta bo'lgani uchun kichik yozuvda kod ko'rsatilmaydi.
     expect(find.text('Uzcard, Humo'), findsOneWidget);
@@ -664,8 +674,8 @@ void main() {
     expect(find.text('Uzcard, Humo'), findsNothing);
     // Sarlavha ham ketadi — bo'sh bo'lim qolmaydi.
     expect(find.text('To\'lov'), findsNothing);
-    // Qolgan dashboard o'z joyida.
-    expect(_inCard('dashboard-debt', 'Oldindan to\'lov'), findsOneWidget);
+    // Qolgan dashboard o'z joyida (oldindan to'lov o'zi ko'rsatilmaydi).
+    expect(find.byKey(const Key('dashboard-debt')), findsOneWidget);
   });
 
   testWidgets('qarz umuman yo\'q bo\'lsa ham to\'lov qatori chiqadi',
@@ -993,6 +1003,83 @@ void main() {
       expect(find.byType(EshopCashQrPage), findsOneWidget);
       final page = tester.widget<EshopCashQrPage>(find.byType(EshopCashQrPage));
       expect(page.config.rate, 12750);
+    });
+  });
+
+  group('so\'mdagi to\'lov dollarda (2026-12-12)', () {
+    CashbackRate rateOf(String? value) => CashbackRate(
+          enabled: true,
+          orderCurrencyId: 'USD',
+          cashbackCurrencyId: 'UZS',
+          rate: value == null ? null : Decimal.tryParse(value),
+        );
+
+    Map<String, Object?> ipakYuli(List<Map<String, Object>> totals) =>
+        Map<String, Object?>.from(_cashEntry())
+          ..['cashPlaceName'] = "IPAKYO'LI"
+          ..['totals'] = totals;
+
+    Future<void> showFeed(
+      WidgetTester tester,
+      Map<String, Object?> entry,
+      CashbackRate rate,
+    ) async {
+      final store = CashbackRateStore(() async => rate);
+      addTearDown(store.dispose);
+      final apis = await _makeApis(
+        _handler(<String>[], onTimeline: (_) => _json(_feed([entry]))),
+      );
+      await _show(tester, apis, cashbackRate: store);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('kurs bor: dollar birinchi, ostida kulrang so\'m',
+        (tester) async {
+      await showFeed(
+        tester,
+        ipakYuli([
+          {'currencyId': 'UZS', 'amount': 121000}
+        ]),
+        rateOf('12100'),
+      );
+
+      final usd = find.byKey(const Key('timeline-converted'));
+      expect(tester.widget<Text>(usd).data, '10');
+      final uzs = find.text('121\u00a0000 UZS');
+      expect(uzs, findsOneWidget);
+      expect(tester.getTopLeft(uzs).dy, greaterThan(tester.getTopLeft(usd).dy));
+      expect(tester.widget<Text>(uzs).style?.color, Colors.grey.shade700);
+    });
+
+    testWidgets('2 xonagacha yaxlitlanadi', (tester) async {
+      await showFeed(
+        tester,
+        ipakYuli([
+          {'currencyId': 'UZS', 'amount': 1000}
+        ]),
+        rateOf('12100'),
+      );
+      expect(
+        tester.widget<Text>(find.byKey(const Key('timeline-converted'))).data,
+        '0,08',
+      );
+    });
+
+    testWidgets('kurs yo\'q: faqat so\'m', (tester) async {
+      await showFeed(
+        tester,
+        ipakYuli([
+          {'currencyId': 'UZS', 'amount': 121000}
+        ]),
+        rateOf(null),
+      );
+      expect(find.byKey(const Key('timeline-converted')), findsNothing);
+      expect(find.text('121\u00a0000 UZS'), findsOneWidget);
+    });
+
+    testWidgets('dollar ham bor (QR naqd): o\'girilmaydi', (tester) async {
+      await showFeed(tester, _mergedCashEntry(), rateOf('12100'));
+      expect(find.byKey(const Key('timeline-converted')), findsNothing);
     });
   });
 
