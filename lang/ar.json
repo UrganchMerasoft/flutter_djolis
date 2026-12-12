@@ -155,6 +155,8 @@
   "pre_paid": "الدفع المسبق",
   "in_debt": "بالأجل",
   "credit_closed_short": "— مغلق هذا الشهر",
+  "cashback_promo_short": "— غير متاح مع العروض",
+  "cashback_not_for_promo": "لا يمكن دفع ثمن منتجات العروض بالكاش باك. اختر طريقة دفع أخرى",
   "credit_closed_until": "— من {date}",
   "cashback": "استرداد نقدي",
   "credit_limit": "الحد",

@@ -269,6 +269,8 @@ class FakePromotions extends PromotionCartController {
   void activate() => activated++;
   @override
   void deactivate() => deactivated++;
+
+  void changed() => notifyListeners();
 }
 
 class Harness {
@@ -1717,33 +1719,41 @@ void main() {
       ]);
     });
 
-    testWidgets(
-        'keshbek: totalAmount bilan solishtiriladi (yalpi yetmaydi, total '
-        'yetadi — yuboriladi)', (tester) async {
+    /// `evaluate` javobi: aksiya qo'llangan (yalpi 24 000 → 18 000).
+    PromotionEvaluation appliedResult() => PromotionEvaluation.fromJson({
+          'subtotalAmount': 24000,
+          'discountAmount': 6000,
+          'totalAmount': 18000,
+          'currencyId': 'UZS',
+          'applied': [
+            {
+              'applied': {
+                'promotionId': 31,
+                'value': 6000,
+                'currencyId': 'UZS',
+              },
+              'text': 'x',
+            },
+          ],
+        });
+    const cashbackNotForPromo = 'Aksiyadagi mahsulotlarni keshbek orqali '
+        'to\'lab bo\'lmaydi. Boshqa to\'lov usulini tanlang';
+    const richWallet = [
+      {'currencyId': 'UZS', 'balance': 50000, 'available': 50000},
+    ];
+
+    testWidgets('qo\'llangan aksiya — keshbek qatori yopiq, tanlanmaydi',
+        (tester) async {
       final bodies = <Map<String, dynamic>>[];
       final cart = await makeCart([_baseLine]);
       final promo = await FakePromotions.make(cart);
-      // Yalpi 24 000, aksiyadan keyin 18 000; hamyonda 20 000.
-      promo.fakeResult = PromotionEvaluation.fromJson({
-        'subtotalAmount': 24000,
-        'discountAmount': 6000,
-        'totalAmount': 18000,
-        'currencyId': 'UZS',
-        'applied': [
-          {
-            'applied': {'promotionId': 31, 'value': 6000, 'currencyId': 'UZS'},
-            'text': 'x',
-          },
-        ],
-      });
+      promo.fakeResult = appliedResult();
       await pumpCheckout(
         tester,
         handler: backend(
           products: promoCatalog,
           orderBodies: bodies,
-          cashbackWallets: const [
-            {'currencyId': 'UZS', 'balance': 20000, 'available': 20000},
-          ],
+          cashbackWallets: richWallet,
         ),
         cart: cart,
         promotions: promo,
@@ -1755,12 +1765,99 @@ void main() {
       expect(find.text('${_money.format(18000)} UZS'), findsWidgets);
       expect(find.text('Sizning foydangiz'), findsWidgets);
 
+      // Qator ko'rinadi, sababi yonida; qoldiq o'rnida sabab turadi.
+      expect(find.text('Keshbek orqali to\'lash'), findsOneWidget);
+      expect(find.byKey(const Key('checkout-cashback-promo')), findsOneWidget);
+      expect(find.textContaining('50 000'), findsNothing);
+
+      await tester.tap(find.text('Keshbek orqali to\'lash'));
+      await tester.pumpAndSettle();
+      await tapSubmit(tester);
+
+      // Usul tanlanmadi — buyurtma ketmaydi.
+      expect(find.text('To\'lov usulini tanlang!'), findsOneWidget);
+      expect(bodies, isEmpty);
+    });
+
+    testWidgets('aksiya savati (promotionId, sovg\'a) — hisobsiz ham yopiq',
+        (tester) async {
+      final cart = await makePromotionCart([_baseLine, _giftLine()]);
+      final promo = await FakePromotions.make(cart);
+      // Hisob hali kelmagan: faqat savat belgilari bilan yopiladi.
+      promo.fakeStatus = PromotionCartStatus.loading;
+      promo.fakeFresh = false;
+      await pumpCheckout(
+        tester,
+        handler: backend(products: promoCatalog, cashbackWallets: richWallet),
+        cart: cart,
+        promotions: promo,
+      );
+
+      expect(find.byKey(const Key('checkout-cashback-promo')), findsOneWidget);
+    });
+
+    testWidgets('aksiya qo\'llanmagan oddiy savat — keshbek bilan yuboriladi',
+        (tester) async {
+      final bodies = <Map<String, dynamic>>[];
+      final cart = await makeCart([_baseLine]);
+      final promo = await FakePromotions.make(cart);
+      promo.fakeResult = PromotionEvaluation.fromJson(
+          {'subtotalAmount': 24000, 'totalAmount': 24000, 'currencyId': 'UZS'});
+      await pumpCheckout(
+        tester,
+        handler: backend(
+          products: promoCatalog,
+          orderBodies: bodies,
+          cashbackWallets: richWallet,
+        ),
+        cart: cart,
+        promotions: promo,
+      );
+
+      expect(find.byKey(const Key('checkout-cashback-promo')), findsNothing);
       await tester.tap(find.text('Keshbek orqali to\'lash'));
       await tester.pumpAndSettle();
       expect(find.text(lackOfCashback), findsNothing);
 
       await tapSubmit(tester);
       expect(bodies.single['paymentMethod'], 'CASHBACK');
+    });
+
+    testWidgets('keshbek tanlangach aksiya hisobi kelsa — tanlov bekor',
+        (tester) async {
+      final bodies = <Map<String, dynamic>>[];
+      final cart = await makeCart([_baseLine]);
+      final promo = await FakePromotions.make(cart);
+      promo.fakeStatus = PromotionCartStatus.loading;
+      promo.fakeFresh = false;
+      await pumpCheckout(
+        tester,
+        handler: backend(
+          products: promoCatalog,
+          orderBodies: bodies,
+          cashbackWallets: richWallet,
+        ),
+        cart: cart,
+        promotions: promo,
+      );
+
+      await tester.tap(find.text('Keshbek orqali to\'lash'));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+
+      promo
+        ..fakeStatus = PromotionCartStatus.ready
+        ..fakeFresh = true
+        ..fakeResult = appliedResult()
+        ..changed();
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.check_circle), findsNothing);
+      expect(find.text(cashbackNotForPromo), findsOneWidget);
+      expect(find.byKey(const Key('checkout-cashback-promo')), findsOneWidget);
+
+      await tapSubmit(tester);
+      expect(bodies, isEmpty);
     });
 
     testWidgets('evaluate failed — keshbek pre-check yo\'q', (tester) async {

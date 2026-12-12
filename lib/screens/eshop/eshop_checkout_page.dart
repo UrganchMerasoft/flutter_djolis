@@ -441,7 +441,16 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
   }
 
   void _onChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {
+      // Aksiya hisobi keshbek tanlangandan keyin kelib, aksiyani ko'rsatsa,
+      // tanlov bekor qilinadi va sababi aytiladi: yopiq usul tanlangan
+      // holda qolmasin.
+      if (_method == 'CASHBACK' && _cashbackBlockedByPromotion) {
+        _method = null;
+        _methodError = tr(context, 'cashback_not_for_promo');
+      }
+    });
   }
 
   @override
@@ -641,6 +650,11 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
     // Eski ilovadagi qoida: keshbek yetmasa buyurtma yuborilmaydi.
     if (_method == 'CASHBACK' && _cashbackTooLow) {
       methodError = tr(context, 'lack_of_cashback');
+    }
+    // Aksiyali savat keshbek bilan yuborilmaydi — tanlov aksiya hisobi
+    // kelishidan oldin qilingan bo'lishi mumkin.
+    if (_method == 'CASHBACK' && _cashbackBlockedByPromotion) {
+      methodError = tr(context, 'cashback_not_for_promo');
     }
 
     setState(() {
@@ -1371,6 +1385,30 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
   bool get _cashbackOfferable =>
       _cashbackEnabled && (_wallet?.hasAvailable ?? false);
 
+  /// Savatda aksiya ishlayapti — keshbek bilan to'lab bo'lmaydi
+  /// (egasining qoidasi, 2026-12-12): aksiya va keshbek ikkalasi birga
+  /// berilmaydi.
+  ///
+  /// Aksiya deb uch holat olinadi:
+  /// - savat «Заказать по акции» orqali yig'ilgan (`promotionId`);
+  /// - savatda aksiya qatori bor (sovg'a, `promoRole`/`promoId`);
+  /// - serverning **joriy** hisobida qo'llangan aksiya bor (`applied`) —
+  ///   oddiy savat ham aksiya shartiga tushishi mumkin.
+  ///
+  /// Aksiya mahsuloti savatda turib, shartga yetmagan bo'lsa imtiyoz yo'q,
+  /// ya'ni keshbek ochiq. `evaluate` kelmagan / eskirgan bo'lsa faqat savat
+  /// belgilariga qaraladi — taxmin qilib yopilmaydi.
+  bool get _cashbackBlockedByPromotion {
+    final cart = _cart;
+    if (cart != null) {
+      if (cart.promotionId != null) return true;
+      if (cart.lines.any((l) => l.promoRole != null || l.promoId != null)) {
+        return true;
+      }
+    }
+    return _freshPromotion?.applied.isNotEmpty ?? false;
+  }
+
   List<String> get _visibleMethods => [
         for (final m in _paymentMethods)
           if (m != 'CASHBACK' || _cashbackOfferable) m,
@@ -1425,10 +1463,15 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
   Widget _methodTile(String method) {
     final selected = _method == method;
     final body = _methodBody(method);
-    final balance = method == 'CASHBACK' ? _walletBalance() : null;
+    final promoBlocked = method == 'CASHBACK' && _cashbackBlockedByPromotion;
+    // Yopiq keshbek qatorida qoldiq o'rnida sabab turadi: ikkalasi bir
+    // qatorga sig'maydi, sabab esa muhimroq.
+    final balance =
+        method == 'CASHBACK' && !promoBlocked ? _walletBalance() : null;
     // Server yopgan usul bosilmaydi: mijoz sana va izohni to'ldirib,
     // «Yuborish» dan keyin `409` ga urilmasin.
-    final closed = method == 'CREDIT' && _creditClosed;
+    final creditClosed = method == 'CREDIT' && _creditClosed;
+    final closed = creditClosed || promoBlocked;
 
     return GlassSlot(
       borderRadius: 20,
@@ -1464,8 +1507,12 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
                         if (closed)
                           Flexible(
                             child: Text(
-                              '  ${_creditClosedNote()}',
-                              key: const Key('checkout-credit-closed'),
+                              creditClosed
+                                  ? '  ${_creditClosedNote()}'
+                                  : '  ${tr(context, 'cashback_promo_short')}',
+                              key: Key(creditClosed
+                                  ? 'checkout-credit-closed'
+                                  : 'checkout-cashback-promo'),
                               style: TextStyle(
                                 fontSize: 14,
                                 color: Colors.grey.shade600,
@@ -1571,6 +1618,7 @@ class _EshopCheckoutPageState extends State<EshopCheckoutPage> {
     // Qatorning o'zi bosilmaydi, lekin tanlov boshqa yo'ldan ham kelishi
     // mumkin (javob kech kelib usul allaqachon tanlangan bo'lsa).
     if (method == 'CREDIT' && _creditClosed) return;
+    if (method == 'CASHBACK' && _cashbackBlockedByPromotion) return;
     setState(() {
       // Tanlangan usul qayta bosilsa bekor qilinadi — eski ekranda ochiluvchi
       // panel yopilganda `selectPay` nolga qaytardi.
